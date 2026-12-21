@@ -7,8 +7,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { verificationTrendData } from '../../data/analytics';
 import { ChartTooltip } from './ChartTooltip';
+
+export interface VerificationTrendPoint {
+  day: string;
+  successful: number;
+  flagged: number;
+  failed: number;
+}
 
 const legend = [
   { key: 'successful', label: 'Successful', color: '#22c55e' },
@@ -16,7 +22,7 @@ const legend = [
   { key: 'failed', label: 'Failed', color: '#ef4444' },
 ];
 
-export function VerificationChart() {
+export function VerificationChart({ data }: { data: VerificationTrendPoint[] }) {
   return (
     <div className="flex h-[224px] w-full flex-col">
       <div className="mb-1 flex flex-wrap items-center gap-x-3.5 gap-y-1">
@@ -29,7 +35,7 @@ export function VerificationChart() {
       </div>
       <div className="min-h-0 flex-1">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={verificationTrendData} margin={{ top: 8, right: 6, left: 0, bottom: 0 }}>
+          <LineChart data={data} margin={{ top: 8, right: 6, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="#eef2f6" strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="day"

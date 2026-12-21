@@ -1,24 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   ChevronDown,
   FileSearch,
+  Loader2,
   Search,
   SlidersHorizontal,
+  Trash2,
   UploadCloud,
   X,
 } from 'lucide-react';
-import type {
-  DocumentItem,
-  DocumentSortKey,
-  DocumentType,
-  ProcessingStatus,
-  SortDirection,
+import {
+  DOCUMENT_TYPES,
+  type DocumentItem,
+  type DocumentSortKey,
+  type DocumentType,
+  type ProcessingStatus,
+  type SortDirection,
 } from '../types';
 import { useApp } from '../hooks/useApp';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
+import { Modal } from '../components/common/Modal';
 import { Pagination } from '../components/common/Pagination';
 import { DocumentTable } from '../components/documents/DocumentTable';
 import { DocumentPreviewModal } from '../components/documents/DocumentPreviewModal';
@@ -31,11 +36,7 @@ type ModalView = 'preview' | 'details';
 
 const TYPE_OPTIONS: Array<{ value: TypeFilter; label: string }> = [
   { value: 'all', label: 'All document types' },
-  { value: 'Invoice', label: 'Invoices' },
-  { value: 'Certificate', label: 'Certificates' },
-  { value: 'Form', label: 'Forms' },
-  { value: 'Report', label: 'Reports' },
-  { value: 'Other', label: 'Other documents' },
+  ...DOCUMENT_TYPES.map((type) => ({ value: type, label: type })),
 ];
 
 const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
@@ -46,12 +47,8 @@ const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'processing', label: 'Processing' },
 ];
 
-function pageSizeDefault() {
-  return 8;
-}
-
 export default function DocumentsPage() {
-  const { documents } = useApp();
+  const { documents, deleteDocument, toast } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchParam = searchParams.get('search') ?? '';
   const docParam = searchParams.get('doc');
@@ -62,11 +59,12 @@ export default function DocumentsPage() {
   const [sortKey, setSortKey] = useState<DocumentSortKey>('uploadedAt');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(pageSizeDefault);
+  const [pageSize, setPageSize] = useState(8);
   const [modalDocId, setModalDocId] = useState<string | null>(docParam);
   const [modalView, setModalView] = useState<ModalView>('preview');
+  const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  // Sync the search box when navigation changes the URL query (for example global search).
   useEffect(() => {
     if (searchParam !== search) {
       setSearch(searchParam);
@@ -75,7 +73,6 @@ export default function DocumentsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParam]);
 
-  // Open a document from deep links such as /documents?doc=doc-0001.
   useEffect(() => {
     if (docParam && docParam !== modalDocId) {
       setModalDocId(docParam);
@@ -108,6 +105,20 @@ export default function DocumentsPage() {
       },
       { replace: true },
     );
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteDocument(deleteTarget.id);
+      if (modalDocId === deleteTarget.id) closeModal();
+      setDeleteTarget(null);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to delete document.', 'error');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleSearchChange = (value: string) => {
@@ -202,7 +213,6 @@ export default function DocumentsPage() {
   }, [documents, search, typeFilter, statusFilter, sortKey, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filteredDocuments.length / pageSize));
-
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
@@ -221,7 +231,7 @@ export default function DocumentsPage() {
     <div className="space-y-3.5">
       <Card
         title="All Documents"
-        subtitle={`${formatNumber(documents.length)} records across 5 document types · synthetic demo workspace`}
+        subtitle={`${formatNumber(documents.length)} record${documents.length === 1 ? '' : 's'} in your workspace`}
         actions={
           <Link
             to="/upload"
@@ -259,7 +269,7 @@ export default function DocumentsPage() {
               )}
             </div>
 
-            <div className="relative w-full sm:w-[168px]">
+            <div className="relative w-full sm:w-[190px]">
               <select
                 value={typeFilter}
                 onChange={(event) => {
@@ -361,12 +371,28 @@ export default function DocumentsPage() {
             onSort={handleSort}
             onPreview={(doc) => openDocument(doc, 'preview')}
             onDetails={(doc) => openDocument(doc, 'details')}
+            onDelete={(doc) => setDeleteTarget(doc)}
+          />
+        ) : documents.length === 0 ? (
+          <EmptyState
+            icon={UploadCloud}
+            title="No documents uploaded yet"
+            description="Upload your first invoice, certificate, receipt, or report to start real AI extraction and verification."
+            action={
+              <Link
+                to="/upload"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                <UploadCloud size={14} />
+                Upload document
+              </Link>
+            }
           />
         ) : (
           <EmptyState
             icon={FileSearch}
             title="No documents match these filters"
-            description="Try a different document name, type or processing status. You can also reset all filters to see the full workspace."
+            description="Try a different document name, type or processing status, or clear filters."
             action={
               <Button variant="outline" size="sm" onClick={clearFilters}>
                 Reset filters
@@ -385,17 +411,53 @@ export default function DocumentsPage() {
       </Card>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-slate-400">
-        <span>Tip: click a document name to open details. Use column headers to sort.</span>
-        <span>
-          Results update from local demo state. Verified: {verificationStatusMeta.passed.label}
-        </span>
+        <span>Tip: click a document name to inspect metadata, correct its category, or download the source file.</span>
+        <span>All records reflect your live authenticated workspace</span>
       </div>
 
       <DocumentPreviewModal
         document={modalDoc}
         initialView={modalView}
         onClose={closeModal}
+        onRequestDelete={(doc) => setDeleteTarget(doc)}
       />
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        size="sm"
+        title="Permanently delete document?"
+        bodyClassName="p-4 sm:p-5"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-[12px] text-red-800">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-red-600" />
+              <div>
+                <p className="font-semibold break-all">{deleteTarget.name}</p>
+                <p className="mt-1 text-red-700">
+                  This action permanently deletes the database record, stored file, extraction results, validation history, review records, and processing jobs. It cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={confirmDelete}
+                disabled={deleting}
+                leftIcon={deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                className="bg-red-600 hover:bg-red-700"
+              >
+                {deleting ? 'Deleting…' : 'Delete permanently'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

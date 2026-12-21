@@ -7,14 +7,18 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { dashboardTrendData } from '../../data/analytics';
 import { ChartTooltip } from './ChartTooltip';
 
-export function ProcessingTrendChart() {
+export interface ProcessingTrendPoint {
+  day: string;
+  documents: number;
+}
+
+export function ProcessingTrendChart({ data }: { data: ProcessingTrendPoint[] }) {
   return (
     <div className="h-[224px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={dashboardTrendData} margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
+        <BarChart data={data} margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="#eef2f6" strokeDasharray="3 3" vertical={false} />
           <XAxis
             dataKey="day"

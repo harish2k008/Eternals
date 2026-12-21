@@ -12,7 +12,7 @@ export function Sidebar({
   open: boolean;
   onClose: () => void;
 }) {
-  const { pendingReviewCount } = useApp();
+  const { user, pendingReviewCount } = useApp();
 
   return (
     <>
@@ -120,15 +120,14 @@ export function Sidebar({
                 <ShieldCheck size={15} />
               </span>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-slate-700">Demo workspace</p>
-                <p className="text-[10px] font-medium text-slate-600">Deadpool</p>
-                <p className="text-[9.5px] text-slate-500">Operations Administrator</p>
-                <p className="text-[10px] text-slate-500">Synthetic data · local only</p>
+                <p className="truncate text-[11px] font-semibold text-slate-700">{user?.fullName ?? 'Account'}</p>
+                <p className="truncate text-[10px] text-slate-500">{user?.role ?? 'Member'}</p>
+                <p className="truncate text-[9.5px] text-slate-400">{user?.email ?? ''}</p>
               </div>
             </div>
             <div className="mt-2.5 flex items-center gap-1.5 text-[10px] font-medium text-emerald-700">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              All systems operational
+              Connected to backend
             </div>
           </div>
         </div>

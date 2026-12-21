@@ -1,31 +1,68 @@
-import type { ReviewDecision } from '../types';
-import { apiClient, mockDelay } from './http';
+import type { ReviewCase, ReviewDecision } from '../types';
+import { apiClient } from './http';
 
-/**
- * Human review API boundary. Replace with FastAPI review endpoints when the
- * backend is ready (for example POST /reviews/{documentId}/decision).
- */
+export interface FieldReviewActionResponse {
+  documentId: string;
+  fieldKey: string;
+  originalValue?: string | null;
+  value?: string | null;
+  reviewStatus: string;
+  fieldStatus: string;
+  unresolvedCount: number;
+  documentStatus: string;
+  workflowState: string;
+  verification: string;
+  finalized: boolean;
+}
+
+export interface FinalizeReviewResponse {
+  finalized: boolean;
+  alreadyApproved?: boolean;
+  documentId: string;
+  workflowState: string;
+  documentStatus: string;
+  verification: string;
+  approvedAt?: string | null;
+  finalVerifiedAt?: string | null;
+  failedFields?: Array<{ fieldKey: string; label: string; note?: string | null }>;
+}
+
 export const reviewService = {
-  createDecision(
+  listQueue(): Promise<ReviewCase[]> {
+    return apiClient.get<ReviewCase[]>('/reviews');
+  },
+
+  listDecisions(): Promise<{ decisions: Record<string, ReviewDecision>; recent: Array<ReviewDecision & { id: string; documentName: string }> }> {
+    return apiClient.get('/reviews/decisions');
+  },
+
+  submitDecision(
     documentId: string,
     decision: 'approved' | 'rejected',
     comments: string,
-    reviewer: string,
-  ): ReviewDecision {
-    return {
-      documentId,
-      decision,
-      comments,
-      reviewer,
-      decidedAt: new Date().toISOString(),
-    };
+  ): Promise<ReviewDecision & { documentStatus: string; workflowState?: string; verification: string; finalized?: boolean }> {
+    return apiClient.post(`/documents/${documentId}/review`, { decision, comments });
   },
 
-  async submitDecision(decision: ReviewDecision): Promise<ReviewDecision> {
-    if (apiClient.isRemote) {
-      return apiClient.post<ReviewDecision>(`/reviews/${decision.documentId}/decision`, decision);
-    }
-    await mockDelay(80);
-    return decision;
+  approveField(documentId: string, fieldId: string, comments = ''): Promise<FieldReviewActionResponse> {
+    return apiClient.post(`/documents/${documentId}/review/fields/${encodeURIComponent(fieldId)}/approve`, {
+      comments,
+    });
+  },
+
+  correctField(
+    documentId: string,
+    fieldId: string,
+    value: string | null,
+    reason: string,
+  ): Promise<FieldReviewActionResponse> {
+    return apiClient.post(`/documents/${documentId}/review/fields/${encodeURIComponent(fieldId)}/correct`, {
+      value,
+      reason,
+    });
+  },
+
+  finalizeReview(documentId: string): Promise<FinalizeReviewResponse> {
+    return apiClient.post(`/documents/${documentId}/review/finalize`);
   },
 };

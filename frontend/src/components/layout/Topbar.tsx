@@ -19,7 +19,7 @@ import { useApp } from '../../hooks/useApp';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { getRouteMeta } from '../../routes/navigation';
 import { cn } from '../../utils/cn';
-import { formatRelativeTime } from '../../utils/format';
+import { formatRelativeTime, getInitials } from '../../utils/format';
 import { DocumentTypeIcon } from '../common/DocumentTypeIcon';
 
 function activityIcon(kind: string) {
@@ -33,8 +33,9 @@ function activityIcon(kind: string) {
 export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { documents, activities, pendingReviewCount, toast } = useApp();
+  const { user, documents, activities, pendingReviewCount, logout } = useApp();
   const meta = getRouteMeta(location.pathname);
+  const initials = getInitials(user?.fullName ?? 'U');
 
   const [searchValue, setSearchValue] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -246,25 +247,31 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
                     {pendingReviewCount} need review
                   </span>
                 </div>
-                <ul className="max-h-[300px] divide-y divide-slate-100 overflow-y-auto">
-                  {recentNotifications.map((item) => {
-                    const Icon = activityIcon(item.kind);
-                    return (
-                      <li key={item.id} className="flex gap-2.5 px-3.5 py-2.5">
-                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600">
-                          <Icon size={13} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-[11.5px] font-semibold text-slate-800">{item.title}</p>
-                          <p className="truncate text-[10.5px] text-slate-500">{item.documentName}</p>
-                          <p className="mt-0.5 text-[10px] text-slate-400">
-                            {formatRelativeTime(item.timestamp)}
-                          </p>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                {recentNotifications.length > 0 ? (
+                  <ul className="max-h-[300px] divide-y divide-slate-100 overflow-y-auto">
+                    {recentNotifications.map((item) => {
+                      const Icon = activityIcon(item.kind);
+                      return (
+                        <li key={item.id} className="flex gap-2.5 px-3.5 py-2.5">
+                          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600">
+                            <Icon size={13} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[11.5px] font-semibold text-slate-800">{item.title}</p>
+                            <p className="truncate text-[10.5px] text-slate-500">{item.documentName}</p>
+                            <p className="mt-0.5 text-[10px] text-slate-400">
+                              {formatRelativeTime(item.timestamp)}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="px-3.5 py-6 text-center text-[11.5px] text-slate-500">
+                    No activity yet. Upload a document to get started.
+                  </p>
+                )}
                 <div className="border-t border-slate-100 p-2">
                   <Link
                     to="/review"
@@ -293,12 +300,12 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
               aria-expanded={profileOpen}
             >
               <span className="relative flex h-7 w-7 items-center justify-center rounded-[5px] bg-ink text-[10px] font-bold text-white">
-                DP
+                {initials}
                 <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-[1.5px] border-white bg-emerald-500" />
               </span>
               <span className="hidden text-left leading-tight xl:block">
-                <span className="block text-[11.5px] font-semibold text-slate-800">Deadpool</span>
-                <span className="block text-[9.5px] text-slate-500">Operations Administrator</span>
+                <span className="block text-[11.5px] font-semibold text-slate-800">{user?.fullName ?? 'Account'}</span>
+                <span className="block text-[9.5px] text-slate-500">{user?.role ?? 'Member'}</span>
               </span>
               <ChevronDown size={13} className="hidden text-slate-400 sm:block" />
             </button>
@@ -307,11 +314,11 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
               <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[244px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-pop">
                 <div className="flex items-center gap-2.5 border-b border-slate-100 px-3.5 py-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink text-[11px] font-bold text-white">
-                    DP
+                    {initials}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-[12px] font-semibold text-slate-800">Deadpool</p>
-                    <p className="truncate text-[10.5px] text-slate-500">deadpool@eternals.example</p>
+                    <p className="truncate text-[12px] font-semibold text-slate-800">{user?.fullName ?? 'Account'}</p>
+                    <p className="truncate text-[10.5px] text-slate-500">{user?.email ?? ''}</p>
                   </div>
                 </div>
                 <div className="p-1.5">
@@ -337,14 +344,14 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
                     type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      toast('Authentication is not connected in this demo.', 'info');
+                      logout();
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12px] font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
+                    className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12px] font-medium text-red-600 transition hover:bg-red-50"
                   >
                     <span className="flex h-3.5 w-3.5 items-center justify-center">
-                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
                     </span>
-                    Sign out (demo only)
+                    Sign out
                   </button>
                 </div>
               </div>

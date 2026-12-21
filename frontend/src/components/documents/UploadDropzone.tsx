@@ -3,9 +3,10 @@ import type { DragEvent, KeyboardEvent } from 'react';
 import { FolderOpen, UploadCloud } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
-export const ACCEPTED_UPLOAD_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'];
+export const ACCEPTED_UPLOAD_EXTENSIONS = ['pdf', 'docx', 'jpg', 'jpeg', 'png'];
 export const ACCEPTED_UPLOAD_MIME_TYPES = [
   'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'image/jpeg',
   'image/png',
   'image/jpg',

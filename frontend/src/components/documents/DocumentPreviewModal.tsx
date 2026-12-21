@@ -1,34 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
-  CheckCircle2,
-  Clock,
+  Check,
+  Download,
   Eye,
   FileText,
   GitCompare,
+  Loader2,
   ScanText,
   ShieldCheck,
+  Trash2,
   Workflow,
-  XCircle,
 } from 'lucide-react';
-import type { DocumentItem } from '../../types';
-import { buildExtraction } from '../../data/extraction';
+import { DOCUMENT_TYPES, type DocumentItem, type DocumentType, type ExtractionResult } from '../../types';
+import { useApp } from '../../hooks/useApp';
+import { documentsService } from '../../services/documentsService';
 import {
   formatBytes,
   formatDateTime,
-  formatNumber,
   formatPercent,
 } from '../../utils/format';
 import { cn } from '../../utils/cn';
 import { Modal } from '../common/Modal';
-import {
-  ExtractionBadge,
-  StatusBadge,
-  VerificationBadge,
-} from '../common/Badge';
+import { Button } from '../common/Button';
+import { StatusBadge, VerificationBadge } from '../common/Badge';
 import { DocumentTypeIcon } from '../common/DocumentTypeIcon';
-import { DocumentPreview } from './DocumentPreview';
 
 type ModalView = 'preview' | 'details';
 
@@ -36,6 +33,7 @@ interface DocumentPreviewModalProps {
   document: DocumentItem | null;
   initialView?: ModalView;
   onClose: () => void;
+  onRequestDelete?: (doc: DocumentItem) => void;
 }
 
 const linkButtonClass =
@@ -45,132 +43,106 @@ export function DocumentPreviewModal({
   document,
   initialView = 'preview',
   onClose,
+  onRequestDelete,
 }: DocumentPreviewModalProps) {
+  const { updateDocumentCategory, toast } = useApp();
   const [view, setView] = useState<ModalView>(initialView);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [extraction, setExtraction] = useState<ExtractionResult | null>(null);
+  const [selectedType, setSelectedType] = useState<DocumentType>('Other');
+  const [reprocessOnSave, setReprocessOnSave] = useState(true);
+  const [savingCategory, setSavingCategory] = useState(false);
 
   useEffect(() => {
     setView(initialView);
   }, [initialView, document?.id]);
 
-  const extraction = useMemo(
-    () => (document ? buildExtraction(document) : null),
-    [document],
-  );
+  useEffect(() => {
+    if (document) setSelectedType(document.type);
+  }, [document?.id, document?.type]);
 
-  if (!document || !extraction) return null;
+  useEffect(() => {
+    if (!document) return;
+    let active = true;
+    let objectUrl: string | null = null;
+    setPreviewUrl(null);
+    setPreviewError(null);
 
-  const flagged = extraction.flaggedCount;
-  const reviewLink = `/review?doc=${document.id}`;
-  const pipelineLink = `/pipeline?doc=${document.id}`;
-  const extractionLink = `/extraction?doc=${document.id}`;
+    documentsService
+      .fetchPreviewUrl(document.id)
+      .then((url) => {
+        if (!active) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrl = url;
+        setPreviewUrl(url);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setPreviewError(err instanceof Error ? err.message : 'Unable to load file preview.');
+      });
 
-  const timeline = [
-    {
-      title: 'Document uploaded',
-      description: `${document.source} · ${formatBytes(document.sizeBytes)}`,
-      meta: formatDateTime(document.uploadedAt),
-      state: 'done' as const,
-    },
-    {
-      title: 'Classification & OCR',
-      description:
-        document.status === 'processing'
-          ? 'OCR is running in the demo pipeline.'
-          : `Classified as ${document.type} · ${document.pages} ${document.pages === 1 ? 'page' : 'pages'} indexed.`,
-      meta: document.status === 'processing' ? 'In progress' : 'Completed',
-      state: document.status === 'processing' ? ('active' as const) : ('done' as const),
-    },
-    {
-      title: 'Data extraction',
-      description: extraction.ready
-        ? `${extraction.fields.length} fields extracted · ${formatPercent(extraction.averageConfidence)} average confidence.`
-        : 'Waiting for OCR to finish before extraction starts.',
-      meta: extraction.ready ? 'Completed' : 'Pending',
-      state: extraction.ready ? ('done' as const) : ('pending' as const),
-    },
-    {
-      title: 'Verification',
-      description:
-        document.status === 'verified'
-          ? 'All checks passed. Output sealed and published.'
-          : document.status === 'pending_review'
-            ? `${flagged} flagged field${flagged === 1 ? '' : 's'} sent to human review.`
-            : document.status === 'failed'
-              ? 'Validation failed. The document needs correction.'
-              : 'Verification starts after extraction completes.',
-      meta:
-        document.status === 'verified'
-          ? 'Passed'
-          : document.status === 'pending_review'
-            ? 'Awaiting review'
-            : document.status === 'failed'
-              ? 'Failed'
-              : 'Pending',
-      state:
-        document.status === 'verified'
-          ? ('done' as const)
-          : document.status === 'pending_review'
-            ? ('warning' as const)
-            : document.status === 'failed'
-              ? ('failed' as const)
-              : ('pending' as const),
-    },
-  ];
+    documentsService
+      .getExtraction(document.id)
+      .then((res) => {
+        if (active) setExtraction(res);
+      })
+      .catch(() => {
+        if (active) setExtraction(null);
+      });
 
-  const checks = [
-    { label: 'File format & integrity', detail: 'PDF / image signature valid', state: 'passed' as const },
-    {
-      label: 'Classification match',
-      detail: `${document.type} schema selected`,
-      state: document.status === 'processing' ? ('pending' as const) : ('passed' as const),
-    },
-    {
-      label: 'Field quality',
-      detail: extraction.ready
-        ? `${extraction.fields.length - flagged} of ${extraction.fields.length} fields validated`
-        : 'Extraction pending',
-      state: extraction.ready ? (flagged > 0 ? ('warning' as const) : ('passed' as const)) : ('pending' as const),
-    },
-    {
-      label: 'Duplicate screening',
-      detail:
-        document.id === 'doc-0005'
-          ? '87% similarity · cleared as recurring invoice'
-          : 'No blocking duplicate in the workspace',
-      state: 'passed' as const,
-    },
-    { label: 'PII screening', detail: 'Sensitive identifiers masked', state: 'passed' as const },
-    {
-      label: 'Final verification',
-      detail:
-        document.status === 'verified'
-          ? 'Audit seal recorded'
-          : document.status === 'pending_review'
-            ? 'Waiting for reviewer decision'
-            : document.status === 'failed'
-              ? 'Validation failed'
-              : 'Pipeline still running',
-      state:
-        document.status === 'verified'
-          ? ('passed' as const)
-          : document.status === 'pending_review'
-            ? ('warning' as const)
-            : document.status === 'failed'
-              ? ('failed' as const)
-              : ('pending' as const),
-    },
-  ];
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [document?.id]);
+
+  if (!document) return null;
+
+  const isPdf = document.mimeType === 'application/pdf' || document.extension === 'pdf';
+  const isImage = Boolean(document.mimeType?.startsWith('image/'));
+  const categoryChanged = selectedType !== document.type;
+
+  const handleDownload = async () => {
+    try {
+      await documentsService.download(document.id, document.name);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Download failed.', 'error');
+    }
+  };
+
+  const handleSaveCategory = async () => {
+    if (!categoryChanged && !document.classificationNeedsReview) return;
+    setSavingCategory(true);
+    try {
+      await updateDocumentCategory(
+        document.id,
+        selectedType,
+        document.classificationNeedsReview && !categoryChanged
+          ? `Category confirmed as ${selectedType}.`
+          : `Category corrected from ${document.type} to ${selectedType}.`,
+        reprocessOnSave && categoryChanged,
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to update document category.', 'error');
+    } finally {
+      setSavingCategory(false);
+    }
+  };
 
   const metaRows = [
     ['Document ID', document.id],
-    ['Document type', document.type],
+    ['Category', document.type],
     ['Uploaded', formatDateTime(document.uploadedAt)],
     ['File size', formatBytes(document.sizeBytes)],
     ['Pages', `${document.pages}`],
     ['Intake channel', document.source],
     ['Uploaded by', document.uploadedBy],
-    ['Vendor / entity', document.vendor ?? 'Not assigned'],
-    ['Confidence', document.status === 'processing' ? 'Pending' : formatPercent(document.confidence)],
+    ['Vendor / Issuer', document.vendor ?? 'Not identified'],
+    ['Document number', document.documentNumber ?? 'Not identified'],
+    ['Extraction confidence', document.status === 'processing' ? 'Pending' : formatPercent(document.confidence)],
   ];
 
   return (
@@ -186,7 +158,8 @@ export function DocumentPreviewModal({
               {document.name}
             </span>
             <span className="mt-0.5 block text-[11px] font-normal text-slate-500">
-              {document.type} · {document.id} · {formatBytes(document.sizeBytes)}
+              {document.type} · {formatBytes(document.sizeBytes)} · {document.pages}{' '}
+              {document.pages === 1 ? 'page' : 'pages'}
             </span>
           </span>
         </span>
@@ -195,9 +168,20 @@ export function DocumentPreviewModal({
         <span className="mt-2 flex flex-wrap items-center gap-1.5">
           <StatusBadge status={document.status} />
           <VerificationBadge status={document.verification} />
-          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-medium text-slate-500">
-            Synthetic demo record
-          </span>
+          {document.classificationSource && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-medium text-slate-600">
+              Classified via {document.classificationSource}
+              {document.classificationConfidence !== null && document.classificationConfidence !== undefined
+                ? ` (${document.classificationConfidence.toFixed(0)}%)`
+                : ''}
+            </span>
+          )}
+          {document.classificationNeedsReview && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700">
+              <AlertTriangle size={11} />
+              Confirm category
+            </span>
+          )}
         </span>
       }
       bodyClassName="px-4 py-4 sm:px-5"
@@ -206,8 +190,8 @@ export function DocumentPreviewModal({
         <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
           {(
             [
-              { id: 'preview' as const, label: 'Document preview', icon: Eye },
-              { id: 'details' as const, label: 'Document details', icon: FileText },
+              { id: 'preview' as const, label: 'Source preview', icon: Eye },
+              { id: 'details' as const, label: 'Details & category', icon: FileText },
             ]
           ).map((tab) => {
             const Icon = tab.icon;
@@ -218,9 +202,7 @@ export function DocumentPreviewModal({
                 onClick={() => setView(tab.id)}
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-[5px] px-3 text-[11.5px] font-semibold transition',
-                  view === tab.id
-                    ? 'bg-ink text-white shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800',
+                  view === tab.id ? 'bg-ink text-white shadow-sm' : 'text-slate-500 hover:text-slate-800',
                 )}
               >
                 <Icon size={13} />
@@ -229,21 +211,68 @@ export function DocumentPreviewModal({
             );
           })}
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-slate-400">
-          <ScanText size={13} />
-          Page 1 of {document.pages} · generated preview
-        </span>
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleDownload} leftIcon={<Download size={13} />}>
+            Download
+          </Button>
+          {onRequestDelete && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onRequestDelete(document)}
+              leftIcon={<Trash2 size={13} />}
+              className="border-red-200 text-red-600 hover:border-red-300 hover:bg-red-50"
+            >
+              Delete
+            </Button>
+          )}
+        </div>
       </div>
+
+      {document.errorMessage && document.status === 'failed' && (
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[12px] text-red-700">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold">Processing failed</p>
+            <p className="mt-0.5">{document.errorMessage}</p>
+          </div>
+        </div>
+      )}
 
       {view === 'preview' ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="rounded-lg border border-slate-200 bg-slate-100/80 p-3 sm:p-5 lg:col-span-7">
-            <div className="mx-auto max-w-[430px]">
-              <DocumentPreview document={document} />
-            </div>
-            <p className="mt-3 text-center text-[10.5px] text-slate-500">
-              This preview is generated from synthetic data. It is not a real source file.
-            </p>
+          <div className="flex min-h-[380px] flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100/80 p-2 lg:col-span-7">
+            {previewError ? (
+              <p className="px-4 text-center text-[12px] text-red-600">{previewError}</p>
+            ) : !previewUrl ? (
+              <div className="flex items-center gap-2 text-[12px] text-slate-500">
+                <Loader2 size={15} className="animate-spin" />
+                Loading real source file…
+              </div>
+            ) : isPdf ? (
+              <iframe
+                src={previewUrl}
+                title={document.name}
+                className="h-[440px] w-full rounded border border-slate-200 bg-white"
+              />
+            ) : isImage ? (
+              <img
+                src={previewUrl}
+                alt={document.name}
+                className="max-h-[440px] w-auto rounded object-contain shadow-sm"
+              />
+            ) : (
+              <div className="space-y-2 p-6 text-center">
+                <FileText size={28} className="mx-auto text-slate-400" />
+                <p className="text-[12.5px] font-medium text-slate-700">
+                  Browser preview is not available for .{document.extension} files.
+                </p>
+                <Button variant="outline" size="sm" onClick={handleDownload} leftIcon={<Download size={13} />}>
+                  Download original file
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="space-y-4 lg:col-span-5">
@@ -253,7 +282,7 @@ export function DocumentPreviewModal({
                 {metaRows.slice(0, 7).map(([label, value]) => (
                   <div key={label} className="flex items-start justify-between gap-3 px-3 py-2">
                     <dt className="text-[11px] text-slate-500">{label}</dt>
-                    <dd className="max-w-[62%] text-right text-[11.5px] font-medium text-slate-800">
+                    <dd className="max-w-[62%] truncate text-right text-[11.5px] font-medium text-slate-800" title={value}>
                       {value}
                     </dd>
                   </div>
@@ -264,11 +293,11 @@ export function DocumentPreviewModal({
             <div>
               <h3 className="section-title">Continue with this document</h3>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <Link to={extractionLink} onClick={onClose} className={linkButtonClass}>
+                <Link to={`/extraction?doc=${document.id}`} onClick={onClose} className={linkButtonClass}>
                   <ScanText size={13} />
                   Extraction
                 </Link>
-                <Link to={pipelineLink} onClick={onClose} className={linkButtonClass}>
+                <Link to={`/pipeline?doc=${document.id}`} onClick={onClose} className={linkButtonClass}>
                   <Workflow size={13} />
                   Pipeline
                 </Link>
@@ -277,7 +306,7 @@ export function DocumentPreviewModal({
                   Compare
                 </Link>
                 <Link
-                  to={reviewLink}
+                  to={`/review?doc=${document.id}`}
                   onClick={onClose}
                   className={cn(
                     linkButtonClass,
@@ -290,173 +319,87 @@ export function DocumentPreviewModal({
                 </Link>
               </div>
             </div>
-
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-              <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500">
-                  <Clock size={14} />
-                </span>
-                <div>
-                  <p className="text-[11.5px] font-semibold text-slate-800">
-                    {document.status === 'verified'
-                      ? 'Verified and ready to use'
-                      : document.status === 'pending_review'
-                        ? 'Waiting for a reviewer decision'
-                        : document.status === 'failed'
-                          ? 'Validation failed'
-                          : 'Processing in the demo pipeline'}
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-                    {document.status === 'pending_review'
-                      ? 'Open the Review Center to compare flagged fields with source evidence.'
-                      : document.status === 'failed'
-                        ? 'Check the pipeline log, correct the source document and upload it again.'
-                        : 'All processing statuses on this page are local demo state.'}
-                  </p>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {[
-              { label: 'Document type', value: document.type },
-              { label: 'File size', value: formatBytes(document.sizeBytes) },
-              { label: 'Pages', value: `${document.pages}` },
-              {
-                label: 'Avg. confidence',
-                value: extraction.ready ? formatPercent(extraction.averageConfidence) : 'Pending',
-              },
-            ].map((item) => (
-              <div key={item.label} className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                  {item.label}
-                </p>
-                <p className="mt-1 truncate text-[14px] font-bold text-slate-900">{item.value}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-slate-200">
-              <div className="border-b border-slate-100 px-3.5 py-2.5">
-                <h3 className="section-title">Processing timeline</h3>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {formatNumber(extraction.fields.length)} fields in the extraction schema
-                </p>
-              </div>
-              <ol className="space-y-0 px-3.5 py-2">
-                {timeline.map((step, index) => {
-                  const isLast = index === timeline.length - 1;
-                  return (
-                    <li key={step.title} className="relative flex gap-3 pb-3.5 last:pb-1">
-                      {!isLast && (
-                        <span className="absolute left-[11px] top-[24px] h-[calc(100%-18px)] w-px bg-slate-200" />
-                      )}
-                      <span
-                        className={cn(
-                          'relative z-10 mt-0.5 flex h-[23px] w-[23px] shrink-0 items-center justify-center rounded-full border',
-                          step.state === 'done' && 'border-emerald-200 bg-emerald-50 text-emerald-600',
-                          step.state === 'active' && 'border-blue-200 bg-blue-50 text-blue-600',
-                          step.state === 'warning' && 'border-amber-200 bg-amber-50 text-amber-600',
-                          step.state === 'failed' && 'border-red-200 bg-red-50 text-red-600',
-                          step.state === 'pending' && 'border-slate-200 bg-slate-50 text-slate-400',
-                        )}
-                      >
-                        {step.state === 'done' && <CheckCircle2 size={13} />}
-                        {step.state === 'active' && <Clock size={13} />}
-                        {step.state === 'warning' && <AlertTriangle size={13} />}
-                        {step.state === 'failed' && <XCircle size={13} />}
-                        {step.state === 'pending' && <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <p className="text-[12px] font-semibold text-slate-800">{step.title}</p>
-                          <span className="shrink-0 text-[10px] font-medium text-slate-400">
-                            {step.meta}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
-                          {step.description}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-
-            <div className="rounded-lg border border-slate-200">
-              <div className="border-b border-slate-100 px-3.5 py-2.5">
-                <h3 className="section-title">Verification checks</h3>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Simulated results for this demo record
-                </p>
-              </div>
-              <ul className="divide-y divide-slate-100 px-3.5 py-1">
-                {checks.map((check) => (
-                  <li key={check.label} className="flex items-start justify-between gap-3 py-2">
-                    <div className="min-w-0">
-                      <p className="text-[11.5px] font-semibold text-slate-800">{check.label}</p>
-                      <p className="mt-0.5 text-[10.5px] leading-snug text-slate-500">{check.detail}</p>
-                    </div>
-                    <span
-                      className={cn(
-                        'mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide',
-                        check.state === 'passed' && 'border-emerald-200 bg-emerald-50 text-emerald-700',
-                        check.state === 'warning' && 'border-amber-200 bg-amber-50 text-amber-700',
-                        check.state === 'failed' && 'border-red-200 bg-red-50 text-red-700',
-                        check.state === 'pending' && 'border-slate-200 bg-slate-50 text-slate-500',
-                      )}
-                    >
-                      {check.state === 'passed' && 'Pass'}
-                      {check.state === 'warning' && 'Review'}
-                      {check.state === 'failed' && 'Fail'}
-                      {check.state === 'pending' && 'Wait'}
-                    </span>
-                  </li>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-6">
+            <div>
+              <h3 className="section-title">Metadata</h3>
+              <dl className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
+                {metaRows.map(([label, value]) => (
+                  <div key={label} className="flex items-start justify-between gap-3 px-3 py-2">
+                    <dt className="text-[11px] text-slate-500">{label}</dt>
+                    <dd className="max-w-[65%] break-all text-right text-[11.5px] font-medium text-slate-800">
+                      {value}
+                    </dd>
+                  </div>
                 ))}
-              </ul>
+              </dl>
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-3.5 py-2.5">
-              <div>
-                <h3 className="section-title">Extracted fields snapshot</h3>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {extraction.ready
-                    ? `${extraction.fields.length - flagged} validated · ${flagged} flagged`
-                    : 'Extraction is still pending'}
-                </p>
+          <div className="space-y-4 lg:col-span-6">
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+              <h3 className="section-title">Document classification</h3>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-600">
+                {document.classificationReason ?? 'Classification details will appear once processing finishes.'}
+              </p>
+
+              <div className="mt-3 space-y-2.5">
+                <label className="block">
+                  <span className="text-[11px] font-semibold text-slate-700">Correct category</span>
+                  <select
+                    value={selectedType}
+                    onChange={(e) => setSelectedType(e.target.value as DocumentType)}
+                    className="select mt-1 w-full"
+                  >
+                    {DOCUMENT_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {categoryChanged && (
+                  <label className="flex items-center gap-2 text-[11.5px] text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={reprocessOnSave}
+                      onChange={(e) => setReprocessOnSave(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600"
+                    />
+                    Re-run extraction with the {selectedType} schema
+                  </label>
+                )}
+
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleSaveCategory}
+                  disabled={savingCategory || (!categoryChanged && !document.classificationNeedsReview)}
+                  leftIcon={savingCategory ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                >
+                  {categoryChanged ? 'Save category' : 'Confirm category'}
+                </Button>
               </div>
-              <Link
-                to={extractionLink}
-                onClick={onClose}
-                className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-blue-700 hover:text-blue-800"
-              >
-                Open extraction
-                <ScanText size={13} />
-              </Link>
             </div>
-            <div className="grid grid-cols-1 gap-x-5 gap-y-2 px-3.5 py-3 sm:grid-cols-2">
-              {extraction.fields.slice(0, 6).map((field) => (
-                <div key={field.id} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
-                  <div className="min-w-0">
-                    <p className="text-[10.5px] text-slate-500">{field.label}</p>
-                    <p className="truncate text-[12px] font-semibold text-slate-800">{field.value}</p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-[10.5px] font-semibold tabular-nums text-slate-500">
-                      {field.status === 'pending' ? '—' : formatPercent(field.confidence)}
-                    </span>
-                    <ExtractionBadge status={field.status} />
-                  </div>
-                </div>
-              ))}
-            </div>
+
+            {extraction && extraction.ready && (
+              <div className="rounded-lg border border-slate-200 bg-white p-3.5">
+                <h3 className="section-title">Extraction snapshot</h3>
+                <p className="mt-1 text-[11.5px] text-slate-600">
+                  {extraction.fields.length} schema fields · {formatPercent(extraction.averageConfidence)} average confidence ·{' '}
+                  {extraction.flaggedCount} flagged.
+                </p>
+                {extraction.summary && (
+                  <p className="mt-2 rounded bg-slate-50 p-2 text-[11.5px] text-slate-600">
+                    {extraction.summary}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

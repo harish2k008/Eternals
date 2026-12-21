@@ -9,14 +9,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { monthlyThroughputData } from '../../data/analytics';
 import { ChartTooltip } from './ChartTooltip';
 
-export function ThroughputChart() {
+export interface ThroughputPoint {
+  month: string;
+  processed: number;
+  successRate: number;
+}
+
+export function ThroughputChart({ data }: { data: ThroughputPoint[] }) {
   return (
     <div className="h-[256px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={monthlyThroughputData} margin={{ top: 12, right: 0, left: 0, bottom: 0 }}>
+        <ComposedChart data={data} margin={{ top: 12, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="#eef2f6" strokeDasharray="3 3" vertical={false} />
           <XAxis
             dataKey="month"
@@ -37,7 +42,7 @@ export function ThroughputChart() {
           <YAxis
             yAxisId="right"
             orientation="right"
-            domain={[40, 100]}
+            domain={[0, 100]}
             axisLine={false}
             tickLine={false}
             tick={{ fontSize: 10.5, fill: '#94a3b8' }}

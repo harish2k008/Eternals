@@ -1,4 +1,16 @@
-import { Award, BarChart3, ClipboardList, FileText, ReceiptText } from 'lucide-react';
+import {
+  Award,
+  BarChart3,
+  Briefcase,
+  ClipboardList,
+  CreditCard,
+  FileSignature,
+  FileText,
+  IdCard,
+  Landmark,
+  ReceiptText,
+  ShoppingCart,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { DocumentType } from '../../types';
 import { cn } from '../../utils/cn';
@@ -6,7 +18,13 @@ import { documentTypeTone } from '../../utils/status';
 
 const iconMap: Record<DocumentType, LucideIcon> = {
   Invoice: ReceiptText,
+  Receipt: CreditCard,
   Certificate: Award,
+  'Identity Document': IdCard,
+  Contract: FileSignature,
+  'Purchase Order': ShoppingCart,
+  'Bank Statement': Landmark,
+  'Resume / CV': Briefcase,
   Form: ClipboardList,
   Report: BarChart3,
   Other: FileText,
@@ -27,14 +45,15 @@ export function DocumentTypeIcon({
   size?: keyof typeof sizeMap;
   className?: string;
 }) {
-  const Icon = iconMap[type];
+  const safeType = iconMap[type] ? type : 'Other';
+  const Icon = iconMap[safeType];
   const sizing = sizeMap[size];
   return (
     <span
       className={cn(
         'inline-flex shrink-0 items-center justify-center border',
         sizing.tile,
-        documentTypeTone[type].tile,
+        documentTypeTone[safeType].tile,
         className,
       )}
       aria-hidden="true"
@@ -45,5 +64,5 @@ export function DocumentTypeIcon({
 }
 
 export function documentTypeIconComponent(type: DocumentType): LucideIcon {
-  return iconMap[type];
+  return iconMap[type] ?? FileText;
 }

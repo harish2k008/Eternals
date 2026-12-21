@@ -1,4 +1,18 @@
-export type DocumentType = 'Invoice' | 'Certificate' | 'Form' | 'Report' | 'Other';
+export const DOCUMENT_TYPES = [
+  'Invoice',
+  'Receipt',
+  'Certificate',
+  'Identity Document',
+  'Contract',
+  'Purchase Order',
+  'Bank Statement',
+  'Resume / CV',
+  'Form',
+  'Report',
+  'Other',
+] as const;
+
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
 export type ProcessingStatus = 'verified' | 'pending_review' | 'failed' | 'processing';
 
@@ -16,6 +30,22 @@ export type DocumentSortKey =
 
 export type SortDirection = 'asc' | 'desc';
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  createdAt?: string;
+}
+
+export type WorkflowState =
+  | 'PROCESSING'
+  | 'PROCESSING_COMPLETED'
+  | 'PENDING_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'VERIFICATION_FAILED';
+
 export interface DocumentItem {
   id: string;
   name: string;
@@ -26,11 +56,24 @@ export interface DocumentItem {
   status: ProcessingStatus;
   verification: VerificationStatus;
   confidence: number;
-  source: SourceChannel;
+  classificationConfidence?: number | null;
+  classificationReason?: string | null;
+  classificationSource?: string | null;
+  classificationNeedsReview?: boolean;
+  classificationMeta?: Record<string, unknown> | null;
+  source: SourceChannel | string;
   uploadedBy: string;
   vendor?: string;
   documentNumber?: string;
   amount?: number;
+  rawStatus?: string;
+  workflowState?: WorkflowState | string;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  finalVerifiedAt?: string | null;
+  mimeType?: string;
+  extension?: string;
+  errorMessage?: string | null;
 }
 
 export type ActivityKind =
@@ -86,13 +129,52 @@ export interface PipelineStageState extends PipelineStageDefinition {
   status: StageStatus;
   progress: number;
   durationMs: number;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  error?: string | null;
+  output?: Record<string, unknown> | null;
   messages: StageMessage[];
+}
+
+export interface ProcessingJobSummary {
+  id: string;
+  documentId: string;
+  status: 'queued' | 'processing' | 'completed' | 'failed';
+  stage: string;
+  progress: number;
+  stages: PipelineStageState[];
+  error: string | null;
+  attempts: number;
+  durationMs: number | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentPipelinePayload {
+  documentId: string;
+  documentName: string;
+  documentStatus: string;
+  job: ProcessingJobSummary | null;
+  stages: PipelineStageState[];
+  history: Array<{
+    id: string;
+    status: string;
+    stage: string;
+    progress: number;
+    error: string | null;
+    durationMs: number | null;
+    createdAt: string;
+    finishedAt: string | null;
+  }>;
 }
 
 export type ExtractionFieldStatus = 'validated' | 'warning' | 'error' | 'missing' | 'pending';
 
 export interface ExtractedField {
   id: string;
+  fieldKey?: string;
   group: string;
   label: string;
   value: string;
@@ -101,14 +183,55 @@ export interface ExtractedField {
   regionId: string;
   suggestedValue?: string;
   note?: string;
+  evidence?: string;
+  page?: number;
+  correctedBy?: string;
+  correctedAt?: string;
+  originalValue?: string;
+  reviewStatus?: string;
+  reviewDecision?: string;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  correctionReason?: string;
 }
 
 export interface ExtractionResult {
+  documentId?: string;
+  documentName?: string;
   ready: boolean;
+  extractionId?: string | null;
+  version?: number;
+  documentType?: string | null;
+  model?: string | null;
+  summary?: string | null;
+  createdAt?: string | null;
   fields: ExtractedField[];
   groups: Array<{ name: string; fields: ExtractedField[] }>;
   flaggedCount: number;
   averageConfidence: number;
+  missingFields?: string[];
+  suspiciousValues?: Array<{ field: string; issue: string }>;
+  textLength?: number;
+  rawOutput?: unknown;
+}
+
+export interface ValidationRuleRow {
+  id: string;
+  rule: string;
+  fieldKey: string | null;
+  severity: 'info' | 'warning' | 'error';
+  passed: boolean;
+  message: string;
+  createdAt: string;
+}
+
+export interface ValidationPayload {
+  documentId: string;
+  ready: boolean;
+  verification: VerificationStatus;
+  documentStatus?: string;
+  results: ValidationRuleRow[];
 }
 
 export type ReviewPriority = 'High' | 'Medium' | 'Low';
@@ -124,12 +247,25 @@ export interface ReviewFlag {
   id: string;
   fieldId: string;
   fieldLabel: string;
+  group?: string;
   extractedValue: string;
+  originalValue?: string;
   suggestedValue?: string;
   confidence: number;
+  status?: string;
+  reviewStatus?: string;
+  reviewDecision?: string;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  correctionReason?: string;
+  isRequired?: boolean;
   issue: string;
+  reasonForReview?: string;
   explanation: string;
   severity: ReviewPriority;
+  page?: number;
+  regionId?: string;
   evidence: ReviewEvidence[];
 }
 
@@ -143,8 +279,14 @@ export interface ReviewHistoryItem {
 
 export interface ReviewCase {
   documentId: string;
+  workflowState?: string;
+  classificationNeedsReview?: boolean;
   priority: ReviewPriority;
   flags: ReviewFlag[];
+  totalFlaggedCount?: number;
+  resolvedCount?: number;
+  unresolvedCount?: number;
+  canFinalizeApproval?: boolean;
   submittedAt: string;
   history: ReviewHistoryItem[];
 }
@@ -210,6 +352,53 @@ export interface ComparisonResult {
   };
 }
 
+export interface ComparisonCandidatesPayload {
+  documents: DocumentItem[];
+  candidates: Record<string, ComparableDocumentDef>;
+  candidateIds: string[];
+  fields: ComparisonFieldDef[];
+}
+
+export interface AnalyticsOverview {
+  summary: {
+    total: number;
+    verified: number;
+    pendingReview: number;
+    failed: number;
+    processing: number;
+    successRate: number;
+  };
+  typeDistribution: Array<{ name: string; value: number; color: string }>;
+  duplicates: {
+    exact: number;
+    near: number;
+    rate: number;
+    prevented: number;
+    clusters: Array<{
+      name: string;
+      match: string;
+      similarity: number;
+      verdict: string;
+      tone: 'red' | 'amber' | 'green';
+    }>;
+  };
+  processing: {
+    avgDurationMs: number;
+    medianDurationMs: number;
+    completedRuns: number;
+    exportsGenerated: number;
+  };
+}
+
+export interface AnalyticsTrends {
+  daily: Array<{ day: string; documents: number; successful: number; flagged: number; failed: number }>;
+  monthly: Array<{ month: string; processed: number; successRate: number }>;
+  failureTrends: Array<{ month: string; failed: number; flagged: number }>;
+  durationByType: Array<{ type: string; seconds: number }>;
+  weeklyProcessedTotal: number;
+  weeklyVerifiedTotal: number;
+}
+
 export interface ProcessingPreferences {
   autoClassify: boolean;
   targetedRetry: boolean;
@@ -264,6 +453,13 @@ export interface AppSettings {
   documents: DocumentRules;
   notifications: NotificationSettings;
   security: SecuritySettings;
+}
+
+export interface AiStatusPayload {
+  configured: boolean;
+  model: string;
+  provider: string;
+  message: string;
 }
 
 export type ToastTone = 'success' | 'info' | 'warning' | 'error';

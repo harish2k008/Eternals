@@ -11,67 +11,47 @@ import type { ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type {
   ActivityEvent,
+  AuthUser,
   DocumentItem,
+  DocumentType,
   ReviewDecision,
   ToastMessage,
   ToastTone,
 } from '../types';
-import { buildInitialActivities, buildInitialDocuments } from '../data/documents';
+import { authService } from '../services/authService';
+import { documentsService } from '../services/documentsService';
 import { reviewService } from '../services/reviewService';
+import { getAuthToken, setAuthToken, setUnauthorizedHandler } from '../services/http';
 import { cn } from '../utils/cn';
 
-const STORAGE_KEY = 'eternals-demo-state-v3';
-
-interface DemoState {
-  version: 1;
-  documents: DocumentItem[];
-  activities: ActivityEvent[];
-  decisions: Record<string, ReviewDecision>;
-}
-
 interface AppContextValue {
+  user: AuthUser | null;
+  authLoading: boolean;
+  dataLoading: boolean;
+  dataError: string | null;
   documents: DocumentItem[];
   activities: ActivityEvent[];
   decisions: Record<string, ReviewDecision>;
   pendingReviewCount: number;
-  registerUploadedDocuments: (docs: DocumentItem[]) => void;
-  markDocumentProcessed: (docId: string) => void;
-  submitReview: (docId: string, decision: 'approved' | 'rejected', comments: string) => void;
+  login: (email: string, password: string) => Promise<void>;
+  register: (fullName: string, email: string, password: string) => Promise<void>;
+  logout: () => void;
+  refreshProfile: () => Promise<void>;
+  refreshAll: () => Promise<void>;
+  refreshDocuments: () => Promise<void>;
+  refreshActivities: () => Promise<void>;
+  deleteDocument: (docId: string) => Promise<void>;
+  updateDocumentCategory: (
+    docId: string,
+    documentType: DocumentType,
+    reason?: string,
+    reprocess?: boolean,
+  ) => Promise<DocumentItem>;
+  submitReview: (docId: string, decision: 'approved' | 'rejected', comments: string) => Promise<void>;
   toast: (message: string, tone?: ToastTone) => void;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
-
-function buildFreshState(): DemoState {
-  return {
-    version: 1,
-    documents: buildInitialDocuments(),
-    activities: buildInitialActivities(),
-    decisions: {},
-  };
-}
-
-function loadState(): DemoState {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<DemoState>;
-      if (
-        parsed.version === 1 &&
-        Array.isArray(parsed.documents) &&
-        parsed.documents.length > 0 &&
-        Array.isArray(parsed.activities) &&
-        parsed.decisions &&
-        typeof parsed.decisions === 'object'
-      ) {
-        return parsed as DemoState;
-      }
-    }
-  } catch {
-    // Fall back to a fresh synthetic dataset.
-  }
-  return buildFreshState();
-}
 
 const toastToneStyles: Record<ToastTone, { tile: string; icon: typeof CheckCircle2 }> = {
   success: { tile: 'bg-emerald-50 text-emerald-600 border-emerald-100', icon: CheckCircle2 },
@@ -81,23 +61,15 @@ const toastToneStyles: Record<ToastTone, { tile: string; icon: typeof CheckCircl
 };
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<DemoState>(loadState);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [activities, setActivities] = useState<ActivityEvent[]>([]);
+  const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const timersRef = useRef<number[]>([]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Persistence is optional. The demo still runs in memory.
-    }
-  }, [state]);
-
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach((timer) => window.clearTimeout(timer));
-    };
-  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -113,115 +85,217 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [dismissToast],
   );
 
-  const registerUploadedDocuments = useCallback((docs: DocumentItem[]) => {
-    if (docs.length === 0) return;
-    setState((prev) => {
-      const events: ActivityEvent[] = docs.map((doc, index) => ({
-        id: `evt-${Date.now()}-${index}`,
-        kind: 'upload',
-        title: 'Document uploaded',
-        detail: `Received through ${doc.source.toLowerCase()} · ${doc.name.split('.').pop()?.toUpperCase() ?? 'PDF'}.`,
-        documentId: doc.id,
-        documentName: doc.name,
-        timestamp: doc.uploadedAt,
-      }));
-      return {
-        ...prev,
-        documents: [...docs, ...prev.documents],
-        activities: [...events, ...prev.activities],
-      };
-    });
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    };
   }, []);
 
-  const markDocumentProcessed = useCallback((docId: string) => {
-    setState((prev) => {
-      const target = prev.documents.find((doc) => doc.id === docId);
-      if (!target) return prev;
-      const updated: DocumentItem = {
-        ...target,
-        status: 'verified',
-        verification: 'passed',
-        confidence: Math.max(target.confidence, 97.6),
-      };
-      const event: ActivityEvent = {
-        id: `evt-${Date.now()}-pipeline`,
-        kind: 'validation',
-        title: 'Validation completed',
-        detail: '11-stage demo pipeline completed · all checks passed.',
-        documentId: target.id,
-        documentName: target.name,
-        timestamp: new Date().toISOString(),
-      };
-      return {
-        ...prev,
-        documents: prev.documents.map((doc) => (doc.id === docId ? updated : doc)),
-        activities: [event, ...prev.activities],
-      };
-    });
+  const clearSession = useCallback(() => {
+    setAuthToken(null);
+    setUser(null);
+    setDocuments([]);
+    setActivities([]);
+    setDecisions({});
+    setDataError(null);
   }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      clearSession();
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [clearSession]);
+
+  const refreshDocuments = useCallback(async () => {
+    const items = await documentsService.listAll();
+    setDocuments(items);
+  }, []);
+
+  const refreshActivities = useCallback(async () => {
+    const items = await documentsService.listActivities(40);
+    setActivities(items);
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    setDataLoading(true);
+    setDataError(null);
+    try {
+      const [docs, acts, decs] = await Promise.all([
+        documentsService.listAll(),
+        documentsService.listActivities(40),
+        reviewService.listDecisions(),
+      ]);
+      setDocuments(docs);
+      setActivities(acts);
+      setDecisions(decs.decisions);
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : 'Unable to load workspace data.');
+    } finally {
+      setDataLoading(false);
+    }
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    const res = await authService.me();
+    setUser(res.user);
+  }, []);
+
+  // Bootstrap session from persisted JWT if present.
+  useEffect(() => {
+    let active = true;
+    const token = getAuthToken();
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
+    authService
+      .me()
+      .then((res) => {
+        if (!active) return;
+        setUser(res.user);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthToken(null);
+        setUser(null);
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load real workspace data when authenticated.
+  useEffect(() => {
+    if (!user) return;
+    void refreshAll();
+  }, [user?.id, refreshAll]);
+
+  // Poll quietly while any document is still processing so statuses update live.
+  const hasProcessing = documents.some((doc) => doc.status === 'processing');
+  useEffect(() => {
+    if (!user || !hasProcessing) return;
+    const interval = window.setInterval(() => {
+      void refreshDocuments().catch(() => undefined);
+      void refreshActivities().catch(() => undefined);
+    }, 2000);
+    return () => window.clearInterval(interval);
+  }, [user, hasProcessing, refreshDocuments, refreshActivities]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await authService.login({ email, password });
+    setAuthToken(res.token);
+    setUser(res.user);
+  }, []);
+
+  const register = useCallback(async (fullName: string, email: string, password: string) => {
+    const res = await authService.register({ fullName, email, password });
+    setAuthToken(res.token);
+    setUser(res.user);
+  }, []);
+
+  const logout = useCallback(() => {
+    clearSession();
+    toast('Signed out of Eternals.', 'info');
+  }, [clearSession, toast]);
+
+  const deleteDocument = useCallback(
+    async (docId: string) => {
+      const target = documents.find((doc) => doc.id === docId);
+      const res = await documentsService.delete(docId);
+      setDocuments((prev) => prev.filter((doc) => doc.id !== docId));
+      await refreshActivities().catch(() => undefined);
+      if (res.fileWarnings?.length) {
+        toast(`"${target?.name ?? 'Document'}" deleted from database (file cleanup warning).`, 'warning');
+      } else {
+        toast(`"${target?.name ?? 'Document'}" was permanently deleted.`, 'success');
+      }
+    },
+    [documents, refreshActivities, toast],
+  );
+
+  const updateDocumentCategory = useCallback(
+    async (docId: string, documentType: DocumentType, reason?: string, reprocess = false) => {
+      const res = await documentsService.updateCategory(docId, { documentType, reason, reprocess });
+      setDocuments((prev) => prev.map((doc) => (doc.id === docId ? res.document : doc)));
+      await refreshActivities().catch(() => undefined);
+      toast(
+        reprocess
+          ? `Category updated to ${documentType} and re-extraction queued.`
+          : `Category updated to ${documentType}.`,
+        'success',
+      );
+      return res.document;
+    },
+    [refreshActivities, toast],
+  );
 
   const submitReview = useCallback(
-    (docId: string, decision: 'approved' | 'rejected', comments: string) => {
-      const target = state.documents.find((doc) => doc.id === docId);
-      const record = reviewService.createDecision(docId, decision, comments, 'Deadpool');
-      const event: ActivityEvent = {
-        id: `evt-${Date.now()}-review`,
-        kind: decision === 'approved' ? 'validation' : 'review',
-        title: decision === 'approved' ? 'Validation completed' : 'Document rejected',
-        detail:
-          decision === 'approved'
-            ? 'Reviewer approved flagged fields against source evidence.'
-            : 'Reviewer rejected the document. It moved to failed validations.',
-        documentId: docId,
-        documentName: target?.name ?? 'Document',
-        timestamp: record.decidedAt,
-      };
-
-      setState((prev) => ({
+    async (docId: string, decision: 'approved' | 'rejected', comments: string) => {
+      const target = documents.find((doc) => doc.id === docId);
+      const record = await reviewService.submitDecision(docId, decision, comments);
+      setDecisions((prev) => ({
         ...prev,
-        documents: prev.documents.map((doc) =>
-          doc.id === docId
-            ? {
-                ...doc,
-                status: decision === 'approved' ? 'verified' : 'failed',
-                verification: decision === 'approved' ? 'passed' : 'failed',
-                confidence:
-                  decision === 'approved'
-                    ? Math.round(Math.max(doc.confidence, 97.4) * 10) / 10
-                    : doc.confidence,
-              }
-            : doc,
-        ),
-        decisions: { ...prev.decisions, [docId]: record },
-        activities: [event, ...prev.activities],
+        [docId]: {
+          documentId: record.documentId,
+          decision: record.decision,
+          comments: record.comments,
+          reviewer: record.reviewer,
+          decidedAt: record.decidedAt,
+        },
       }));
-
+      await Promise.all([refreshDocuments(), refreshActivities()]);
       if (decision === 'approved') {
         toast(`${target?.name ?? 'Document'} approved and verified.`, 'success');
       } else {
         toast(`${target?.name ?? 'Document'} rejected and moved to failed validations.`, 'warning');
       }
     },
-    [state.documents, toast],
+    [documents, refreshDocuments, refreshActivities, toast],
   );
 
   const value = useMemo<AppContextValue>(
     () => ({
-      documents: state.documents,
-      activities: state.activities,
-      decisions: state.decisions,
-      pendingReviewCount: state.documents.filter((doc) => doc.status === 'pending_review').length,
-      registerUploadedDocuments,
-      markDocumentProcessed,
+      user,
+      authLoading,
+      dataLoading,
+      dataError,
+      documents,
+      activities,
+      decisions,
+      pendingReviewCount: documents.filter((doc) => doc.status === 'pending_review').length,
+      login,
+      register,
+      logout,
+      refreshProfile,
+      refreshAll,
+      refreshDocuments,
+      refreshActivities,
+      deleteDocument,
+      updateDocumentCategory,
       submitReview,
       toast,
     }),
     [
-      state.documents,
-      state.activities,
-      state.decisions,
-      registerUploadedDocuments,
-      markDocumentProcessed,
+      user,
+      authLoading,
+      dataLoading,
+      dataError,
+      documents,
+      activities,
+      decisions,
+      login,
+      register,
+      logout,
+      refreshProfile,
+      refreshAll,
+      refreshDocuments,
+      refreshActivities,
+      deleteDocument,
+      updateDocumentCategory,
       submitReview,
       toast,
     ],

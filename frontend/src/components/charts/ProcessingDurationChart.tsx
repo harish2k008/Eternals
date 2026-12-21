@@ -7,15 +7,20 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { durationByTypeData } from '../../data/analytics';
 import { ChartTooltip } from './ChartTooltip';
 
-export function ProcessingDurationChart() {
+export interface DurationPoint {
+  type: string;
+  seconds: number;
+}
+
+export function ProcessingDurationChart({ data }: { data: DurationPoint[] }) {
+  const maxVal = Math.max(10, ...data.map((d) => d.seconds));
   return (
     <div className="h-[256px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
-          data={durationByTypeData}
+          data={data}
           layout="vertical"
           margin={{ top: 8, right: 20, left: 2, bottom: 0 }}
         >
@@ -26,7 +31,7 @@ export function ProcessingDurationChart() {
             tickLine={false}
             tick={{ fontSize: 10.5, fill: '#94a3b8' }}
             tickFormatter={(value) => `${value}s`}
-            domain={[0, 64]}
+            domain={[0, Math.ceil(maxVal * 1.15)]}
           />
           <YAxis
             type="category"
@@ -34,7 +39,7 @@ export function ProcessingDurationChart() {
             axisLine={false}
             tickLine={false}
             tick={{ fontSize: 11, fill: '#64748b' }}
-            width={74}
+            width={108}
           />
           <Tooltip
             cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
