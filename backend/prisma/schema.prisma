@@ -1,0 +1,245 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  role         String    @default("Operations Administrator")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  documents Document[]
+  jobs      ProcessingJob[]
+  reviews   ReviewRecord[]
+  settings  ApplicationSettings?
+  audits    AuditLog[]
+
+  @@index([email])
+}
+
+model Document {
+  id              String    @id @default(uuid())
+  userId          String
+  name            String
+  mimeType        String
+  extension       String
+  sizeBytes       Int
+  checksum        String
+  storagePath     String
+  pageCount       Int       @default(1)
+  documentType    String    @default("Other")
+  status          String    @default("uploaded")
+  verification    String    @default("pending")
+  confidence      Float?
+  classificationConfidence Float?
+  classificationReason String?
+  classificationSource String?
+  classificationNeedsReview Boolean @default(false)
+  classificationMeta Json?
+  vendor          String?
+  documentNumber  String?
+  amount          Float?
+  source          String    @default("Web upload")
+  uploadedBy      String
+  textContent     String?
+  errorMessage    String?
+  processingStartedAt DateTime?
+  processingFinishedAt DateTime?
+  workflowState   String    @default("PROCESSING")
+  approvedBy      String?
+  approvedAt      DateTime?
+  finalVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions    DocumentVersion[]
+  extractions ExtractionResult[]
+  validations ValidationResult[]
+  reviews     ReviewRecord[]
+  jobs        ProcessingJob[]
+  audits      AuditLog[]
+  activities  Activity[]
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@index([userId, checksum])
+}
+
+model DocumentVersion {
+  id          String   @id @default(uuid())
+  documentId  String
+  version     Int
+  storagePath String
+  sizeBytes   Int
+  checksum    String
+  createdAt   DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, version])
+}
+
+model ExtractionResult {
+  id                String   @id @default(uuid())
+  documentId        String
+  version           Int
+  documentType      String
+  model             String
+  summary           String?
+  rawText           String?
+  rawOutput         Json?
+  textLength        Int      @default(0)
+  averageConfidence Float    @default(0)
+  flaggedCount      Int      @default(0)
+  missingFields     Json     @default("[]")
+  suspiciousValues  Json     @default("[]")
+  createdAt         DateTime @default(now())
+
+  document   Document           @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  fields     ExtractedField[]
+  validations ValidationResult[]
+
+  @@unique([documentId, version])
+  @@index([documentId, createdAt])
+}
+
+model ExtractedField {
+  id             String   @id @default(uuid())
+  extractionId   String
+  fieldKey       String
+  label          String
+  groupName      String
+  value          String?
+  confidence     Float    @default(0)
+  status         String   @default("pending")
+  evidence       String?
+  page           Int      @default(1)
+  regionId       String
+  suggestedValue String?
+  note           String?
+  correctedBy    String?
+  correctedAt    DateTime?
+  originalValue  String?
+  reviewStatus   String    @default("not_required")
+  reviewDecision String?
+  reviewedBy     String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  correctionReason String?
+  orderIndex     Int       @default(0)
+
+  extraction ExtractionResult @relation(fields: [extractionId], references: [id], onDelete: Cascade)
+
+  @@unique([extractionId, fieldKey])
+  @@index([extractionId])
+}
+
+model ValidationResult {
+  id           String   @id @default(uuid())
+  documentId   String
+  extractionId String
+  rule         String
+  fieldKey     String?
+  severity     String
+  passed       Boolean
+  message      String
+  createdAt    DateTime @default(now())
+
+  document   Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  extraction ExtractionResult @relation(fields: [extractionId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, createdAt])
+  @@index([extractionId])
+}
+
+model ReviewRecord {
+  id            String   @id @default(uuid())
+  documentId    String
+  reviewerId    String
+  fieldKey      String?
+  decision      String
+  comments      String
+  previousValue String?
+  newValue      String?
+  createdAt     DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  reviewer User     @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, createdAt])
+}
+
+model ProcessingJob {
+  id         String    @id @default(uuid())
+  documentId String
+  userId     String
+  status     String    @default("queued")
+  stage      String    @default("ingestion")
+  progress   Int       @default(0)
+  stages     Json      @default("[]")
+  error      String?
+  attempts   Int       @default(0)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  durationMs Int?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([documentId, createdAt])
+  @@index([status])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  documentId String?
+  action     String
+  title      String
+  detail     String
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  document Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([documentId, createdAt])
+}
+
+model Activity {
+  id         String   @id @default(uuid())
+  userId     String
+  documentId String?
+  kind       String
+  title      String
+  detail     String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  document Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model ApplicationSettings {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
