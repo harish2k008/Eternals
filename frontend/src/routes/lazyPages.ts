@@ -1,0 +1,10 @@
+export { default as DashboardPage } from '../pages/DashboardPage';
+export { default as DocumentsPage } from '../pages/DocumentsPage';
+export { default as UploadPage } from '../pages/UploadPage';
+export { default as PipelinePage } from '../pages/PipelinePage';
+export { default as ExtractionPage } from '../pages/ExtractionPage';
+export { default as ValidationPage } from '../pages/ValidationPage';
+export { default as ReviewPage } from '../pages/ReviewPage';
+export { default as AnalyticsPage } from '../pages/AnalyticsPage';
+export { default as SettingsPage } from '../pages/SettingsPage';
+export { default as NotFoundPage } from '../pages/NotFoundPage';
