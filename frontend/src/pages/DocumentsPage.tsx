@@ -24,6 +24,7 @@ import {
 } from '../types';
 import { useApp } from '../hooks/useApp';
 import { documentsService } from '../services/documentsService';
+import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { Modal } from '../components/common/Modal';
@@ -288,224 +289,215 @@ export default function DocumentsPage() {
   ).length;
 
   return (
-    <div className="min-w-0">
-      {/* Page Header Band */}
-      <header className="flex flex-col justify-between gap-4 px-5 pb-4 pt-6 sm:flex-row sm:items-end sm:px-7">
-        <div>
-          <h2 className="page-heading">Documents</h2>
-          <p className="mt-1 text-[12.5px] text-zinc-500">
-            <span className="font-mono text-zinc-700">{formatNumber(documents.length)}</span> record
-            {documents.length === 1 ? '' : 's'} in your workspace · preview, verify, or export selected files
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {activeSelectedCount > 0 && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={exportingFormat !== null}
-                onClick={() => void handleBulkExport('csv')}
-                leftIcon={exportingFormat === 'csv' ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
-              >
-                Export CSV ({activeSelectedCount})
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={exportingFormat !== null}
-                onClick={() => void handleBulkExport('xlsx')}
-                leftIcon={exportingFormat === 'xlsx' ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
-              >
-                Export Excel ({activeSelectedCount})
-              </Button>
-            </>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={refreshing}
-            onClick={() => void handleRefresh()}
-            leftIcon={<RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />}
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </Button>
-          <Link
-            to="/upload"
-            className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-zinc-900 bg-zinc-900 px-3 text-[12px] font-medium text-white transition-colors hover:bg-zinc-800"
-          >
-            <UploadCloud size={13.5} />
-            Upload documents
-          </Link>
-        </div>
-      </header>
-
-      {/* Flush Integrated Filter Toolbar */}
-      <div className="flex flex-col gap-2.5 border-y border-zinc-200 bg-surface px-5 py-2.5 sm:px-7 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative w-full sm:w-[270px]">
-            <Search
-              size={13.5}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
-            />
-            <input
-              value={search}
-              onChange={(event) => handleSearchChange(event.target.value)}
-              placeholder="Search name, ID, vendor..."
-              aria-label="Search documents"
-              className="input pl-8 pr-8"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => handleSearchChange('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-zinc-400 transition-colors hover:bg-zinc-200/60 hover:text-zinc-700"
-                aria-label="Clear search"
-              >
-                <X size={13} />
-              </button>
+    <div className="space-y-3.5">
+      <Card
+        title="All Documents"
+        subtitle={`${formatNumber(documents.length)} record${documents.length === 1 ? '' : 's'} in your workspace`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {activeSelectedCount > 0 && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exportingFormat !== null}
+                  onClick={() => void handleBulkExport('csv')}
+                  leftIcon={exportingFormat === 'csv' ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+                >
+                  Export CSV ({activeSelectedCount})
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exportingFormat !== null}
+                  onClick={() => void handleBulkExport('xlsx')}
+                  leftIcon={exportingFormat === 'xlsx' ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
+                >
+                  Export Excel ({activeSelectedCount})
+                </Button>
+              </>
             )}
-          </div>
-
-          <div className="relative w-full sm:w-[190px]">
-            <select
-              value={typeFilter}
-              onChange={(event) => {
-                setTypeFilter(event.target.value as TypeFilter);
-                setPage(1);
-              }}
-              aria-label="Filter by document type"
-              className="select pr-8"
-            >
-              {TYPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={13.5}
-              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
-            />
-          </div>
-
-          <div className="relative w-full sm:w-[192px]">
-            <select
-              value={statusFilter}
-              onChange={(event) => {
-                setStatusFilter(event.target.value as StatusFilter);
-                setPage(1);
-              }}
-              aria-label="Filter by processing status"
-              className="select pr-8"
-            >
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={13.5}
-              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
-            />
-          </div>
-
-          {hasActiveFilters && (
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              onClick={clearFilters}
-              leftIcon={<X size={13} />}
-              className="self-start text-[11.5px] sm:self-auto"
+              disabled={refreshing}
+              onClick={() => void handleRefresh()}
+              leftIcon={<RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />}
             >
-              Clear filters
+              {refreshing ? 'Refreshing…' : 'Refresh'}
             </Button>
-          )}
-        </div>
+            <Link
+              to="/upload"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
+            >
+              <UploadCloud size={14} />
+              Upload documents
+            </Link>
+          </div>
+        }
+        bodyClassName="p-0"
+      >
+        <div className="flex flex-col gap-2.5 border-b border-slate-100 px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full sm:w-[260px]">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                value={search}
+                onChange={(event) => handleSearchChange(event.target.value)}
+                placeholder="Search name, ID, vendor..."
+                aria-label="Search documents"
+                className="input pl-8 pr-8"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => handleSearchChange('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                  aria-label="Clear search"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-3 xl:justify-end">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11.5px] text-zinc-500">
-            <SlidersHorizontal size={12.5} className="text-zinc-400" />
-            <span className="font-mono text-zinc-700">{formatNumber(filteredDocuments.length)}</span>
-            {' '}of{' '}
-            <span className="font-mono text-zinc-700">{formatNumber(documents.length)}</span>
-            {activeFilterCount > 0 && (
-              <span className="rounded-[3px] border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-700">
-                {activeFilterCount} filter{activeFilterCount === 1 ? '' : 's'}
-              </span>
-            )}
-          </span>
-          <label className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] text-zinc-500">
-            <span className="hidden sm:inline">Rows</span>
-            <span className="relative">
+            <div className="relative w-full sm:w-[190px]">
               <select
-                value={pageSize}
+                value={typeFilter}
                 onChange={(event) => {
-                  setPageSize(Number(event.target.value));
+                  setTypeFilter(event.target.value as TypeFilter);
                   setPage(1);
                 }}
-                aria-label="Rows per page"
-                className="h-8 cursor-pointer appearance-none rounded-[4px] border border-zinc-200 bg-white pl-2.5 pr-7 font-mono text-[11.5px] text-zinc-700 hover:border-zinc-300 focus:border-zinc-900 focus:outline-none"
+                aria-label="Filter by document type"
+                className="select pr-8"
               >
-                {[8, 12, 20].map((size) => (
-                  <option key={size} value={size}>
-                    {size}
+                {TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>
               <ChevronDown
-                size={12}
-                className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400"
+                size={14}
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
               />
+            </div>
+
+            <div className="relative w-full sm:w-[192px]">
+              <select
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value as StatusFilter);
+                  setPage(1);
+                }}
+                aria-label="Filter by processing status"
+                className="select pr-8"
+              >
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={14}
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+            </div>
+
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                leftIcon={<X size={13} />}
+                className="self-start text-[11.5px] sm:self-auto"
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-3 xl:justify-end">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-slate-500">
+              <SlidersHorizontal size={13} className="text-slate-400" />
+              {formatNumber(filteredDocuments.length)} of {formatNumber(documents.length)} records
+              {activeFilterCount > 0 && (
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-blue-700">
+                  {activeFilterCount} active
+                </span>
+              )}
             </span>
-          </label>
+            <label className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-slate-500">
+              <span className="hidden sm:inline">Rows</span>
+              <span className="relative">
+                <select
+                  value={pageSize}
+                  onChange={(event) => {
+                    setPageSize(Number(event.target.value));
+                    setPage(1);
+                  }}
+                  aria-label="Rows per page"
+                  className="h-8 cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pl-2.5 pr-7 text-[11.5px] font-medium text-slate-600 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                >
+                  {[8, 12, 20].map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={12}
+                  className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+              </span>
+            </label>
+          </div>
         </div>
-      </div>
 
-      {/* Edge-to-Edge Ledger Table */}
-      {pageDocuments.length > 0 ? (
-        <DocumentTable
-          documents={pageDocuments}
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={handleSort}
-          onPreview={(doc) => openDocument(doc, 'preview')}
-          onDetails={(doc) => openDocument(doc, 'details')}
-          onDelete={(doc) => setDeleteTarget(doc)}
-          selectedIds={selectedIds}
-          onToggleSelect={toggleSelect}
-          onToggleSelectAll={toggleSelectAllOnPage}
-        />
-      ) : documents.length === 0 ? (
-        <EmptyState
-          icon={UploadCloud}
-          title="No documents uploaded yet"
-          description="Upload your first invoice, certificate, receipt, or report to begin information extraction and validation."
-          action={
-            <Link
-              to="/upload"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-zinc-900 bg-zinc-900 px-3 text-[12px] font-medium text-white transition-colors hover:bg-zinc-800"
-            >
-              <UploadCloud size={13.5} />
-              Upload document
-            </Link>
-          }
-        />
-      ) : (
-        <EmptyState
-          icon={FileSearch}
-          title="No documents match these filters"
-          description="Try a different document name, type or processing status, or clear filters."
-          action={
-            <Button variant="outline" size="sm" onClick={clearFilters}>
-              Reset filters
-            </Button>
-          }
-        />
-      )}
+        {pageDocuments.length > 0 ? (
+          <DocumentTable
+            documents={pageDocuments}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSort={handleSort}
+            onPreview={(doc) => openDocument(doc, 'preview')}
+            onDetails={(doc) => openDocument(doc, 'details')}
+            onDelete={(doc) => setDeleteTarget(doc)}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
+            onToggleSelectAll={toggleSelectAllOnPage}
+          />
+        ) : documents.length === 0 ? (
+          <EmptyState
+            icon={UploadCloud}
+            title="No documents uploaded yet"
+            description="Upload your first invoice, certificate, receipt, or report to begin information extraction and validation."
+            action={
+              <Link
+                to="/upload"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                <UploadCloud size={14} />
+                Upload document
+              </Link>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={FileSearch}
+            title="No documents match these filters"
+            description="Try a different document name, type or processing status, or clear filters."
+            action={
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                Reset filters
+              </Button>
+            }
+          />
+        )}
 
-      <div className="border-t border-zinc-200 px-1 sm:px-3">
         <Pagination
           page={safePage}
           pageSize={pageSize}
@@ -513,6 +505,10 @@ export default function DocumentsPage() {
           onPageChange={setPage}
           itemLabel="documents"
         />
+      </Card>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-slate-400">
+        <span>Tip: click a document name to preview details, update its category, or download the source file.</span>
       </div>
 
       <DocumentPreviewModal
@@ -531,7 +527,7 @@ export default function DocumentsPage() {
       >
         {deleteTarget && (
           <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-[4px] border border-zinc-200 bg-surface p-3 text-[12px] text-zinc-700">
+            <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[12px] text-slate-700">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-slate-500" />
               <div>
                 <p className="font-semibold break-all text-slate-900">{deleteTarget.name}</p>
@@ -545,11 +541,12 @@ export default function DocumentsPage() {
                 Cancel
               </Button>
               <Button
-                variant="danger"
+                variant="primary"
                 size="sm"
                 onClick={confirmDelete}
                 disabled={deleting}
                 leftIcon={deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                className="bg-red-600 hover:bg-red-700"
               >
                 {deleting ? 'Deleting…' : 'Delete'}
               </Button>

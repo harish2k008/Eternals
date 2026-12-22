@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Check,
   CheckCircle2,
+  Copy,
   Download,
   GitCompare,
   HelpCircle,
@@ -139,7 +140,7 @@ export default function ValidationPage() {
           action={
             <Link
               to="/upload"
-              className="inline-flex h-8 items-center rounded border border-ink bg-ink px-3 text-[12px] font-medium text-white hover:bg-slate-800"
+              className="inline-flex h-8 items-center rounded-md bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700"
             >
               Upload documents
             </Link>
@@ -150,26 +151,23 @@ export default function ValidationPage() {
   }
 
   return (
-    <div className="min-w-0">
-      <header className="flex flex-col justify-between gap-4 border-b border-zinc-200 px-5 pb-4 pt-6 sm:flex-row sm:items-end sm:px-7">
-        <div>
-          <h2 className="page-heading">Document comparison</h2>
-          <p className="mt-1 text-[12.5px] text-zinc-500">
-            Select 2–4 extracted documents · <span className="font-mono text-zinc-800">{selectedIds.length}</span> selected
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={exportCsv} disabled={!result} leftIcon={<Download size={13} />}>
-          Export CSV
-        </Button>
-      </header>
-
+    <div className="space-y-3.5">
       {error && (
-        <div className="mx-5 mt-4 rounded-[4px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-800 sm:mx-7">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-700">
           {error}
         </div>
       )}
 
-      <section className="border-b border-zinc-200 bg-surface px-5 py-4 sm:px-7">
+      <Card
+        title="Cross-document comparison"
+        subtitle={`Select 2–4 extracted documents · ${selectedIds.length} selected`}
+        actions={
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={!result} leftIcon={<Download size={13} />}>
+            Export CSV
+          </Button>
+        }
+        bodyClassName="p-4"
+      >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {candidateIds.map((id) => {
             const doc = docById.get(id);
@@ -180,24 +178,22 @@ export default function ValidationPage() {
                 type="button"
                 onClick={() => toggleDoc(id)}
                 className={cn(
-                  'flex items-center gap-2.5 rounded-[4px] border px-3 py-2.5 text-left transition-colors',
-                  selected
-                    ? 'border-zinc-900 bg-white shadow-[inset_2px_0_0_#16a34a]'
-                    : 'border-zinc-200 bg-white/75 hover:border-zinc-300 hover:bg-white',
+                  'flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition',
+                  selected ? 'border-blue-300 bg-blue-50/60 ring-1 ring-blue-500/10' : 'border-slate-200 bg-white hover:bg-slate-50',
                 )}
               >
                 <span
                   className={cn(
-                    'flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border',
-                    selected ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-300 bg-white',
+                    'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
+                    selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white',
                   )}
                 >
                   {selected && <Check size={11} strokeWidth={3} />}
                 </span>
                 <DocumentTypeIcon type={doc?.type ?? 'Other'} size="sm" />
                 <div className="min-w-0">
-                  <p className="truncate text-[12px] font-medium text-zinc-900">{doc?.name ?? id}</p>
-                  <p className="truncate text-[11px] text-zinc-500">
+                  <p className="truncate text-[12px] font-semibold text-slate-800">{doc?.name ?? id}</p>
+                  <p className="truncate text-[10.5px] text-slate-500">
                     {doc?.type ?? 'Document'} · {doc?.vendor ?? 'No vendor'}
                   </p>
                 </div>
@@ -205,92 +201,82 @@ export default function ValidationPage() {
             );
           })}
         </div>
-      </section>
+      </Card>
 
       {comparing ? (
-        <div className="flex items-center justify-center py-14 text-[12.5px] text-zinc-500">
-          <Loader2 size={15} className="mr-2 animate-spin text-zinc-700" />
+        <Card bodyClassName="flex items-center justify-center py-10 text-[12px] text-slate-500">
+          <Loader2 size={15} className="mr-2 animate-spin text-blue-600" />
           Comparing documents…
-        </div>
+        </Card>
       ) : result ? (
-        <div className="divide-y divide-zinc-200">
-          <div className="grid grid-cols-2 divide-x divide-y divide-zinc-200 xl:grid-cols-4 xl:divide-y-0">
+        <>
+          <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
             {[
-              { label: 'Matching', value: result.summary.match, tone: 'text-emerald-700' },
-              { label: 'Mismatched', value: result.summary.mismatch, tone: 'text-red-700' },
-              { label: 'Missing', value: result.summary.missing, tone: 'text-amber-700' },
-              { label: 'Near duplicates', value: result.duplicateSummary.near, tone: 'text-zinc-900' },
+              { label: 'Matching', value: result.summary.match, icon: CheckCircle2, tone: 'text-emerald-700' },
+              { label: 'Mismatched', value: result.summary.mismatch, icon: XCircle, tone: 'text-red-700' },
+              { label: 'Missing', value: result.summary.missing, icon: HelpCircle, tone: 'text-amber-700' },
+              { label: 'Near duplicates', value: result.duplicateSummary.near, icon: Copy, tone: 'text-slate-700' },
             ].map((tile) => (
-              <article key={tile.label} className="px-5 py-4 sm:px-7">
-                <p className="text-[11.5px] font-medium text-zinc-500">{tile.label}</p>
-                <p className={cn('mt-1.5 font-mono text-[22px] font-semibold leading-none tabular-nums', tile.tone)}>{tile.value}</p>
+              <article key={tile.label} className="card p-3.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">{tile.label}</p>
+                <p className={cn('mt-1.5 text-[22px] font-bold tabular-nums', tile.tone)}>{tile.value}</p>
               </article>
             ))}
           </div>
 
-          <section className="min-w-0">
-            <header className="px-5 pb-3 pt-5 sm:px-7">
-              <h3 className="section-heading">Field comparison matrix</h3>
-            </header>
-            <div className="overflow-x-auto border-t border-zinc-200/80">
-              <table className="w-full min-w-[680px] border-collapse text-left text-[12.5px]">
-                <thead>
-                  <tr className="border-b border-zinc-200/80 bg-surface text-[11px] font-medium text-zinc-500">
-                    <th className="py-2 pl-5 pr-4 sm:pl-7">Field</th>
-                    {selectedIds.map((id) => (
-                      <th key={id} className="px-4 py-2">
-                        {docById.get(id)?.name ?? id}
-                      </th>
-                    ))}
-                    <th className="py-2 pl-4 pr-5 sm:pr-7">Result</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {result.rows.map((row) => {
-                    const meta = resultMeta[row.result];
-                    return (
-                      <tr key={row.fieldId} className="hover:bg-surface/60">
-                        <td className="py-2.5 pl-5 pr-4 font-medium text-zinc-900 sm:pl-7">{row.label}</td>
-                        {row.cells.map((cell) => (
-                          <td key={cell.docId} className="px-4 py-2.5 text-zinc-700">
-                            {cell.value ?? <span className="italic text-zinc-400">—</span>}
-                          </td>
-                        ))}
-                        <td className="py-2.5 pl-4 pr-5 sm:pr-7">
-                          <Badge className={meta.badge}>{meta.label}</Badge>
+          <Card title="Field comparison matrix" bodyClassName="overflow-x-auto p-0">
+            <table className="w-full min-w-[680px] border-collapse text-left text-[12px]">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/70">
+                  <th className="px-4 py-2.5 font-semibold text-slate-600">Field</th>
+                  {selectedIds.map((id) => (
+                    <th key={id} className="px-4 py-2.5 font-semibold text-slate-600">
+                      {docById.get(id)?.name ?? id}
+                    </th>
+                  ))}
+                  <th className="px-4 py-2.5 font-semibold text-slate-600">Result</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {result.rows.map((row) => {
+                  const meta = resultMeta[row.result];
+                  return (
+                    <tr key={row.fieldId}>
+                      <td className="px-4 py-2.5 font-medium text-slate-800">{row.label}</td>
+                      {row.cells.map((cell) => (
+                        <td key={cell.docId} className="px-4 py-2.5 text-slate-600">
+                          {cell.value ?? <span className="italic text-slate-400">—</span>}
                         </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                      ))}
+                      <td className="px-4 py-2.5">
+                        <Badge className={meta.badge}>{meta.label}</Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
 
           {result.duplicates.length > 0 && (
-            <section className="min-w-0">
-              <header className="border-b border-zinc-200/80 px-5 pb-3 pt-5 sm:px-7">
-                <h3 className="section-heading">Pairwise similarity</h3>
-              </header>
-              <div className="divide-y divide-zinc-100">
-                {result.duplicates.map((pair) => (
-                  <div key={pair.key} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[12px] sm:px-7">
-                    <div>
-                      <p className="font-medium text-zinc-900">
-                        {docById.get(pair.firstId)?.name ?? pair.firstId} ↔{' '}
-                        {docById.get(pair.secondId)?.name ?? pair.secondId}
-                      </p>
-                      <p className="text-[11.5px] text-zinc-500">{pair.note}</p>
-                    </div>
-                    <Badge className={pair.verdict === 'near' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}>
-                      {pair.similarity}% · {pair.verdict}
-                    </Badge>
+            <Card title="Pairwise similarity" bodyClassName="divide-y divide-slate-100 p-0">
+              {result.duplicates.map((pair) => (
+                <div key={pair.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[12px]">
+                  <div>
+                    <p className="font-semibold text-slate-800">
+                      {docById.get(pair.firstId)?.name ?? pair.firstId} ↔{' '}
+                      {docById.get(pair.secondId)?.name ?? pair.secondId}
+                    </p>
+                    <p className="text-[11px] text-slate-500">{pair.note}</p>
                   </div>
-                ))}
-              </div>
-            </section>
+                  <Badge className={pair.verdict === 'near' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}>
+                    {pair.similarity}% · {pair.verdict}
+                  </Badge>
+                </div>
+              ))}
+            </Card>
           )}
-        </div>
+        </>
       ) : null}
     </div>
   );

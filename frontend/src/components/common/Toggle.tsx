@@ -21,7 +21,7 @@ export function Toggle({
       onClick={() => onChange(!checked)}
       className={cn(
         'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'border-ink bg-ink' : 'border-slate-300 bg-slate-200',
+        checked ? 'border-blue-600 bg-blue-600' : 'border-slate-300 bg-slate-200',
       )}
     >
       <span

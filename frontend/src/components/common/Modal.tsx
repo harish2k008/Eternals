@@ -51,7 +51,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/40 p-3 sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/45 p-3 backdrop-blur-[2px] sm:items-center sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -62,7 +62,7 @@ export function Modal({
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : 'Dialog'}
         className={cn(
-          'relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-pop sm:max-h-[calc(100vh-3rem)]',
+          'relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-pop sm:max-h-[calc(100vh-3rem)]',
           sizeClasses[size],
         )}
       >

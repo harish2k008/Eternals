@@ -3,78 +3,94 @@ import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { DocumentItem } from '../../types';
 import { formatBytes, formatShortDate } from '../../utils/format';
 import { deriveDocumentNextStep } from '../../utils/workflow';
+import { Card } from '../common/Card';
+import { DocumentTypeIcon } from '../common/DocumentTypeIcon';
 import { StatusBadge } from '../common/Badge';
 
 export function RecentDocuments({ documents }: { documents: DocumentItem[] }) {
   const recent = [...documents]
     .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime())
-    .slice(0, 7);
+    .slice(0, 6);
 
   return (
-    <section className="min-w-0">
-      <header className="flex items-end justify-between gap-3 px-5 pb-3 pt-5 sm:px-7">
-        <div>
-          <h2 className="section-heading">Recent documents</h2>
-          <p className="mt-0.5 text-[11.5px] text-zinc-500">
-            Latest uploads and their next required workflow step
-          </p>
-        </div>
+    <Card
+      title="Recent Documents"
+      subtitle="Latest uploads and their next required action"
+      actions={
         <Link
           to="/documents"
-          className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-zinc-600 transition-colors hover:text-zinc-950"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-semibold text-blue-700 transition hover:bg-blue-50"
         >
           View all
           <ArrowUpRight size={13} />
         </Link>
-      </header>
-
+      }
+      bodyClassName="min-w-0"
+      footer={
+        <>
+          <span>Showing up to 6 most recent documents</span>
+          <Link
+            to="/upload"
+            className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-800"
+          >
+            Upload documents
+            <ArrowUpRight size={12} />
+          </Link>
+        </>
+      }
+    >
       {recent.length === 0 ? (
-        <div className="border-t border-zinc-100 px-5 py-12 text-center sm:px-7">
-          <p className="text-[13px] font-medium text-zinc-800">No documents yet</p>
-          <p className="mt-1 text-[12px] text-zinc-500">
-            Upload your first PDF, DOCX, or image to start extraction and verification.
+        <div className="px-4 py-10 text-center">
+          <p className="text-[12.5px] font-semibold text-slate-700">No documents yet</p>
+          <p className="mt-1 text-[11.5px] text-slate-500">
+            Upload your first PDF, DOCX, or image to get started.
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto border-t border-zinc-200/80">
-          <table className="w-full min-w-[640px] border-collapse text-left">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[660px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-zinc-200/80 bg-surface">
-                <th className="py-2 pl-5 pr-4 text-[11px] font-medium text-zinc-500 sm:pl-7">Document</th>
-                <th className="px-3 py-2 text-[11px] font-medium text-zinc-500">Type</th>
-                <th className="px-3 py-2 text-[11px] font-medium text-zinc-500">Uploaded</th>
-                <th className="px-3 py-2 text-[11px] font-medium text-zinc-500">Status</th>
-                <th className="py-2 pl-3 pr-5 text-right text-[11px] font-medium text-zinc-500 sm:pr-7">Action</th>
+              <tr className="border-y border-slate-100 bg-slate-50/60">
+                <th className="table-th pl-4">Document</th>
+                <th className="table-th">Type</th>
+                <th className="table-th">Uploaded</th>
+                <th className="table-th">Status</th>
+                <th className="table-th pr-4 text-right">Next Step</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-slate-100">
               {recent.map((doc) => {
                 const next = deriveDocumentNextStep(doc);
                 const actionTo = next.primaryAction.to ?? `/pipeline?doc=${doc.id}`;
                 return (
-                  <tr key={doc.id} className="group transition-colors hover:bg-surface/80">
-                    <td className="py-3 pl-5 pr-4 sm:pl-7">
-                      <Link
-                        to={`/pipeline?doc=${doc.id}`}
-                        className="block max-w-[260px] truncate text-[12.5px] font-medium text-zinc-900 group-hover:underline"
-                      >
-                        {doc.name}
-                      </Link>
-                      <p className="mt-0.5 font-mono text-[10.5px] text-zinc-400">
-                        {formatBytes(doc.sizeBytes)} · {doc.pages} {doc.pages === 1 ? 'pg' : 'pgs'}
-                      </p>
+                  <tr key={doc.id} className="group transition-colors hover:bg-slate-50/70">
+                    <td className="py-2.5 pl-4 pr-4">
+                      <div className="flex items-center gap-2.5">
+                        <DocumentTypeIcon type={doc.type} size="sm" />
+                        <div className="min-w-0">
+                          <Link
+                            to={`/pipeline?doc=${doc.id}`}
+                            className="block max-w-[220px] truncate text-[12.5px] font-semibold text-slate-800 transition group-hover:text-blue-700"
+                          >
+                            {doc.name}
+                          </Link>
+                          <p className="mt-0.5 text-[10.5px] text-slate-400">
+                            {formatBytes(doc.sizeBytes)} · {doc.pages} {doc.pages === 1 ? 'page' : 'pages'}
+                          </p>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-3 py-3 text-[12px] text-zinc-600">{doc.type}</td>
-                    <td className="whitespace-nowrap px-3 py-3 font-mono text-[11.5px] text-zinc-500">
+                    <td className="px-4 py-2.5 text-[12px] text-slate-500">{doc.type}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-[12px] text-slate-500">
                       {formatShortDate(doc.uploadedAt)}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-4 py-2.5">
                       <StatusBadge status={doc.status} />
                     </td>
-                    <td className="py-3 pl-3 pr-5 text-right sm:pr-7">
+                    <td className="py-2.5 pl-4 pr-4 text-right">
                       <Link
                         to={actionTo}
-                        className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-zinc-200 bg-white px-2.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-zinc-400 hover:text-zinc-950"
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
                       >
                         {next.primaryAction.label}
                         <ArrowRight size={11} />
@@ -87,6 +103,6 @@ export function RecentDocuments({ documents }: { documents: DocumentItem[] }) {
           </table>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

@@ -44,7 +44,7 @@ interface DocumentPreviewModalProps {
 }
 
 const linkButtonClass =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded border border-slate-200 bg-white px-3 text-[12px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50';
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-slate-300 hover:bg-slate-50';
 
 const SUPPORTED_IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp']);
 
@@ -279,7 +279,7 @@ export function DocumentPreviewModal({
           <StatusBadge status={document.status} />
           <VerificationBadge status={document.verification} />
           {document.classificationSource && (
-            <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10.5px] font-medium text-slate-600">
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-medium text-slate-600">
               Classified via {document.classificationSource}
               {document.classificationConfidence !== null && document.classificationConfidence !== undefined
                 ? ` (${document.classificationConfidence.toFixed(0)}%)`
@@ -287,7 +287,7 @@ export function DocumentPreviewModal({
             </span>
           )}
           {document.classificationNeedsReview && (
-            <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-800">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700">
               <AlertTriangle size={11} />
               Confirm category
             </span>
@@ -297,7 +297,7 @@ export function DocumentPreviewModal({
       bodyClassName="px-4 py-4 sm:px-5"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded border border-slate-200 bg-slate-100/80 p-0.5">
+        <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
           {(
             [
               { id: 'preview' as const, label: 'Source preview', icon: Eye },
@@ -311,8 +311,8 @@ export function DocumentPreviewModal({
                 type="button"
                 onClick={() => setView(tab.id)}
                 className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2.5 text-[11.5px] font-medium transition-colors',
-                  view === tab.id ? 'bg-white text-slate-900 shadow-card' : 'text-slate-600 hover:text-slate-900',
+                  'inline-flex h-7 items-center gap-1.5 rounded-[5px] px-3 text-[11.5px] font-semibold transition',
+                  view === tab.id ? 'bg-ink text-white shadow-sm' : 'text-slate-500 hover:text-slate-800',
                 )}
               >
                 <Icon size={13} />
@@ -354,7 +354,7 @@ export function DocumentPreviewModal({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div
             className={cn(
-              'flex flex-col overflow-hidden rounded-[4px] border border-zinc-200 bg-stage',
+              'flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-100/80',
               expanded ? 'lg:col-span-12' : 'lg:col-span-7',
             )}
           >
@@ -479,7 +479,7 @@ export function DocumentPreviewModal({
                   src={pdfSrc}
                   title={document.name}
                   className={cn(
-                    'w-full rounded-[3px] border border-zinc-300/70 bg-white',
+                    'w-full rounded border border-slate-200 bg-white',
                     expanded ? 'h-[64vh] min-h-[500px]' : 'h-[440px]',
                   )}
                 />
@@ -556,7 +556,7 @@ export function DocumentPreviewModal({
                   className={cn(
                     linkButtonClass,
                     document.status === 'pending_review' &&
-                      'border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 hover:bg-amber-100',
+                      'border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100',
                   )}
                 >
                   <ShieldCheck size={13} />

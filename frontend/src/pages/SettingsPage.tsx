@@ -203,16 +203,9 @@ export default function SettingsPage() {
   const supportedFormats = securitySummary?.supportedFormats ?? ['PDF', 'DOCX', 'PNG', 'JPG', 'JPEG'];
 
   return (
-    <div className="min-w-0">
-      <header className="border-b border-zinc-200 px-5 pb-4 pt-6 sm:px-7">
-        <h2 className="page-heading">Settings</h2>
-        <p className="mt-1 text-[12.5px] text-zinc-500">
-          Manage your profile, document processing rules, verification policy, and account password.
-        </p>
-      </header>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12">
-        <aside className="border-b border-zinc-200 bg-surface/60 px-3 py-3 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
+    <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+      <div className="lg:col-span-3">
+        <Card bodyClassName="p-2">
           <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label="Settings sections">
             {SECTIONS.map((section) => {
               const Icon = section.icon;
@@ -223,28 +216,26 @@ export default function SettingsPage() {
                   type="button"
                   onClick={() => setActiveSection(section.id)}
                   className={cn(
-                    'relative flex shrink-0 items-start gap-2.5 rounded-[4px] px-3 py-2 text-left transition-colors',
+                    'flex shrink-0 items-start gap-2.5 rounded-md px-3 py-2.5 text-left transition',
                     active
-                      ? 'bg-white text-zinc-950 shadow-card'
-                      : 'text-zinc-600 hover:bg-white/70 hover:text-zinc-900',
+                      ? 'bg-ink text-white'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                   )}
                 >
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="hidden lg:block absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-seal"
-                    />
-                  )}
                   <Icon
                     size={15}
-                    strokeWidth={active ? 2 : 1.7}
-                    className={cn('mt-0.5 shrink-0', active ? 'text-zinc-900' : 'text-zinc-400')}
+                    className={cn('mt-0.5 shrink-0', active ? 'text-white' : 'text-slate-500')}
                   />
                   <span className="min-w-0">
-                    <span className={cn('block text-[12px] leading-tight', active ? 'font-semibold' : 'font-medium')}>
+                    <span className="block text-[12px] font-semibold leading-tight">
                       {section.label}
                     </span>
-                    <span className="mt-0.5 hidden text-[10.5px] leading-tight text-zinc-400 lg:block">
+                    <span
+                      className={cn(
+                        'mt-0.5 hidden text-[10.5px] leading-tight lg:block',
+                        active ? 'text-white/75' : 'text-slate-400',
+                      )}
+                    >
                       {section.description}
                     </span>
                   </span>
@@ -252,10 +243,10 @@ export default function SettingsPage() {
               );
             })}
           </nav>
-        </aside>
+        </Card>
+      </div>
 
-        <div className="min-w-0 px-5 py-6 sm:px-7 lg:col-span-9">
-          <div className="max-w-3xl space-y-5">
+      <div className="space-y-3.5 lg:col-span-9">
         {activeSection === 'general' && (
           <>
             <Card
@@ -422,20 +413,16 @@ export default function SettingsPage() {
             <Card
               title="Document Categories"
               subtitle="Enable or disable supported classification & extraction schemas"
-              bodyClassName="grid grid-cols-1 divide-y divide-slate-100 p-0 sm:grid-cols-2"
+              bodyClassName="grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-2"
             >
-              {DOCUMENT_TYPES.map((type: DocumentType, idx: number) => (
+              {DOCUMENT_TYPES.map((type: DocumentType) => (
                 <div
                   key={type}
-                  className={cn(
-                    'flex items-center justify-between px-4 py-2.5',
-                    idx % 2 === 1 && 'sm:border-l sm:border-slate-100',
-                    idx < 2 && 'sm:border-t-0',
-                  )}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2.5"
                 >
                   <div className="flex items-center gap-2.5">
                     <DocumentTypeIcon type={type} size="sm" />
-                    <span className="text-[12px] font-medium text-slate-800">{type}</span>
+                    <span className="text-[12px] font-semibold text-slate-800">{type}</span>
                   </div>
                   <Toggle
                     checked={draft.documents.enabledTypes[type] ?? true}
@@ -625,13 +612,13 @@ export default function SettingsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to="/review"
-                  className="inline-flex h-8 items-center rounded-[4px] border border-zinc-200 bg-white px-3 text-[12px] font-medium text-zinc-700 hover:bg-surface"
+                  className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Open Human Verification
                 </Link>
                 <Link
                   to="/analytics"
-                  className="inline-flex h-8 items-center rounded-[4px] border border-zinc-200 bg-white px-3 text-[12px] font-medium text-zinc-700 hover:bg-surface"
+                  className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   View Analytics
                 </Link>
@@ -645,31 +632,39 @@ export default function SettingsPage() {
             <Card
               title="Account Details"
               subtitle="Read-only workspace summary from your authenticated account"
-              bodyClassName="grid grid-cols-1 divide-y divide-slate-100 p-0 sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0"
+              bodyClassName="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"
             >
-              <div className="px-4 py-3">
-                <p className="text-[11px] font-medium text-slate-500">Account role</p>
-                <p className="mt-1 text-[13px] font-semibold text-slate-900">
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Account role
+                </p>
+                <p className="mt-1 text-[12.5px] font-semibold text-slate-900">
                   {securitySummary?.account.role ?? user?.role ?? 'Member'}
                 </p>
               </div>
-              <div className="px-4 py-3">
-                <p className="text-[11px] font-medium text-slate-500">Member since</p>
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Member since
+                </p>
                 <p className="mt-1 text-[12.5px] font-semibold text-slate-900">
                   {securitySummary?.account.createdAt
                     ? formatDateTime(securitySummary.account.createdAt)
                     : '—'}
                 </p>
               </div>
-              <div className="px-4 py-3">
-                <p className="text-[11px] font-medium text-slate-500">Documents stored</p>
-                <p className="mt-1 text-[13px] font-semibold tabular-nums text-slate-900">
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Documents stored
+                </p>
+                <p className="mt-1 text-[12.5px] font-semibold tabular-nums text-slate-900">
                   {formatNumber(securitySummary?.storage.documentCount ?? 0)}
                 </p>
               </div>
-              <div className="px-4 py-3">
-                <p className="text-[11px] font-medium text-slate-500">Storage used</p>
-                <p className="mt-1 text-[13px] font-semibold tabular-nums text-slate-900">
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Storage used
+                </p>
+                <p className="mt-1 text-[12.5px] font-semibold tabular-nums text-slate-900">
                   {formatBytes(securitySummary?.storage.totalBytes ?? 0)}
                 </p>
               </div>
@@ -748,8 +743,6 @@ export default function SettingsPage() {
             </Button>
           </div>
         )}
-          </div>
-        </div>
       </div>
     </div>
   );

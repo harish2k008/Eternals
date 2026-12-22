@@ -10,29 +10,29 @@
   }
 
   body {
-    @apply bg-canvas font-sans text-[13px] leading-[1.45] text-zinc-700;
+    @apply bg-canvas font-sans text-[13px] leading-normal text-slate-700;
     font-feature-settings: 'cv11', 'ss01';
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #d4d4d8 transparent;
+    scrollbar-color: #cbd5e1 transparent;
   }
 
   *::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: #d4d4d8;
+    background-color: #cbd5e1;
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #a1a1aa;
+    background-color: #94a3b8;
   }
 
   button,
@@ -44,58 +44,42 @@
   }
 
   :focus-visible {
-    outline: 2px solid rgba(24, 24, 27, 0.45);
+    outline: 2px solid rgba(37, 99, 235, 0.55);
     outline-offset: 2px;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-[6px] border border-zinc-200 bg-white;
-  }
-
-  .panel-header {
-    @apply flex items-start justify-between gap-3 border-b border-zinc-200 pb-2.5;
-  }
-
-  .section-heading {
-    @apply text-[13.5px] font-semibold tracking-[-0.015em] text-zinc-900;
-  }
-
-  .page-heading {
-    @apply text-[20px] font-semibold leading-tight tracking-[-0.025em] text-zinc-950;
+    @apply rounded-lg border border-slate-200 bg-white shadow-card;
   }
 
   .input {
-    @apply h-8 w-full rounded-[4px] border border-zinc-200 bg-white px-2.5 text-[12.5px] text-zinc-900 transition-colors placeholder:text-zinc-400 hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-400;
+    @apply h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.02)] transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400;
   }
 
   .select {
-    @apply h-8 w-full cursor-pointer appearance-none rounded-[4px] border border-zinc-200 bg-white pl-2.5 pr-8 text-[12.5px] text-zinc-800 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-400;
+    @apply h-9 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pl-3 pr-8 text-[13px] text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.02)] transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400;
   }
 
   .label {
-    @apply mb-1 block text-[11px] font-medium text-zinc-600;
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500;
   }
 
   .table-th {
-    @apply whitespace-nowrap px-4 py-2 text-left text-[11px] font-medium text-zinc-500;
+    @apply whitespace-nowrap px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-500;
   }
 
   .table-td {
-    @apply whitespace-nowrap px-4 py-2.5 align-middle text-[12.5px] text-zinc-700;
+    @apply whitespace-nowrap px-4 py-2.5 align-middle text-[12.5px] text-slate-600;
   }
 
   .section-title {
-    @apply text-[12.5px] font-semibold text-zinc-900;
+    @apply text-[13px] font-semibold text-slate-900;
   }
 
   .muted {
-    @apply text-[11.5px] text-zinc-500;
-  }
-
-  .mono-num {
-    @apply font-mono tabular-nums tracking-[-0.01em];
+    @apply text-[11.5px] text-slate-500;
   }
 }
 

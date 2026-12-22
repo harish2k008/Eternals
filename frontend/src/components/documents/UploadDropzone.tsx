@@ -65,35 +65,35 @@ export function UploadDropzone({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        'flex cursor-pointer flex-col items-center justify-center rounded-[5px] border border-dashed px-6 py-10 text-center transition-colors sm:py-12',
+        'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-5 py-7 text-center transition sm:py-9',
         dragging
-          ? 'border-zinc-900 bg-surface'
-          : 'border-zinc-300 bg-surface/50 hover:border-zinc-400 hover:bg-surface',
-        disabled && 'cursor-not-allowed opacity-55',
+          ? 'border-blue-500 bg-blue-50/70'
+          : 'border-slate-300 bg-slate-50/60 hover:border-blue-400 hover:bg-blue-50/40',
+        disabled && 'cursor-not-allowed opacity-60',
       )}
     >
       <span
         className={cn(
-          'flex h-10 w-10 items-center justify-center rounded-[4px] border bg-white transition-colors',
+          'flex h-12 w-12 items-center justify-center rounded-xl border bg-white shadow-sm transition',
           dragging
-            ? 'border-zinc-900 text-zinc-950'
-            : 'border-zinc-200 text-zinc-500',
+            ? 'border-blue-200 text-blue-600'
+            : 'border-slate-200 text-slate-500',
         )}
       >
-        <UploadCloud size={19} strokeWidth={1.7} />
+        <UploadCloud size={23} strokeWidth={1.9} />
       </span>
-      <p className="mt-3.5 text-[13.5px] font-semibold tracking-[-0.01em] text-zinc-900">
+      <p className="mt-3.5 text-[13.5px] font-semibold text-slate-800">
         {dragging ? 'Drop files to add them to the queue' : 'Drag and drop files here'}
       </p>
-      <p className="mt-1 text-[12px] text-zinc-500">
-        or select files from your computer
+      <p className="mt-1 text-[11.5px] text-slate-500">
+        or choose files from your computer
       </p>
-      <span className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-zinc-900 bg-zinc-900 px-3.5 text-[12px] font-medium text-white transition-colors hover:bg-zinc-800">
-        <FolderOpen size={13.5} />
+      <span className="mt-3.5 inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800">
+        <FolderOpen size={14} />
         Browse files
       </span>
-      <p className="mt-3 font-mono text-[10.5px] text-zinc-400">
-        PDF · JPG · JPEG · PNG · max {MAX_UPLOAD_SIZE_MB} MB
+      <p className="mt-3 text-[10.5px] text-slate-400">
+        PDF, JPG, JPEG, PNG · up to {MAX_UPLOAD_SIZE_MB} MB per file
       </p>
       <input
         ref={inputRef}

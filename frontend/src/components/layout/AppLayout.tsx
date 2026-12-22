@@ -27,17 +27,16 @@ export function AppLayout() {
       />
       <div
         className={cn(
-          'flex min-h-screen min-w-0 flex-col bg-canvas transition-[padding] duration-150',
-          sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[228px]',
+          'flex min-h-screen min-w-0 flex-col transition-[padding] duration-200',
+          sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-[236px]',
         )}
       >
         <Topbar onOpenSidebar={() => setSidebarOpen(true)} />
-        <main className="min-w-0 flex-1 bg-canvas">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-8 pt-4 sm:px-6 lg:px-7">
           <Outlet />
         </main>
-        <footer className="flex w-full items-center justify-between gap-2 border-t border-zinc-100 px-5 py-3 text-[11px] text-zinc-400 sm:px-7">
-          <span>Eternals · Document Management</span>
-          <span className="font-mono text-[10.5px]">© 2026</span>
+        <footer className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-1 px-4 pb-5 text-[10.5px] text-slate-400 sm:px-6 lg:px-7">
+          <span>© 2026 Eternals</span>
         </footer>
       </div>
     </div>

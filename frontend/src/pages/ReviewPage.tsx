@@ -14,6 +14,7 @@ import {
   Search,
   ThumbsDown,
   ThumbsUp,
+  UserCheck,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import type { ReviewCase, ReviewFlag, ReviewPriority } from '../types';
 import { useApp } from '../hooks/useApp';
 import { documentsService } from '../services/documentsService';
 import { reviewService } from '../services/reviewService';
+import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
@@ -370,97 +372,97 @@ export default function ReviewPage() {
   const pdfSrc = previewUrl ? `${previewUrl}#toolbar=1&navpanes=0&view=FitH` : null;
 
   return (
-    <div className="min-w-0">
-      {/* Header & Inline Metrics Band */}
-      <header className="flex flex-col justify-between gap-4 border-b border-zinc-200 px-5 pb-4 pt-5 sm:px-7 xl:flex-row xl:items-end">
-        <div className="min-w-0">
-          <h2 className="page-heading">Human Verification</h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-zinc-500">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-              <strong className="font-mono font-semibold text-zinc-900">{formatNumber(queue.length)}</strong> awaiting
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
-              <strong className="font-mono font-semibold text-zinc-900">
-                {formatNumber(queue.filter((c) => c.priority === 'High').length)}
-              </strong> high priority
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-              <strong className="font-mono font-semibold text-zinc-900">
-                {formatNumber(decisionList.filter((d) => d.decision === 'approved').length)}
-              </strong> approved
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
-              <strong className="font-mono font-semibold text-zinc-900">
-                {formatNumber(decisionList.filter((d) => d.decision === 'rejected').length)}
-              </strong> rejected
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search queue..."
-              className="input h-8 w-[190px] pl-8 text-[12px]"
-            />
-          </div>
-          <select
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value as PriorityFilter)}
-            className="select h-8 w-[112px] text-[12px]"
-          >
-            <option value="All">All priority</option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-          </select>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={refreshing}
-            onClick={() => void handleRefresh()}
-            leftIcon={<RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />}
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </Button>
-        </div>
-      </header>
+    <div className="space-y-3.5">
+      {/* KPI summary */}
+      <section className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        {[
+          { label: 'Awaiting review', value: queue.length, icon: UserCheck, tone: 'text-amber-600 bg-amber-50 border-amber-100' },
+          { label: 'High priority', value: queue.filter((c) => c.priority === 'High').length, icon: AlertTriangle, tone: 'text-red-600 bg-red-50 border-red-100' },
+          { label: 'Approved', value: decisionList.filter((d) => d.decision === 'approved').length, icon: ThumbsUp, tone: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
+          { label: 'Rejected', value: decisionList.filter((d) => d.decision === 'rejected').length, icon: ThumbsDown, tone: 'text-slate-600 bg-slate-50 border-slate-200' },
+        ].map((tile) => {
+          const Icon = tile.icon;
+          return (
+            <article key={tile.label} className="card flex items-start justify-between gap-3 p-3.5">
+              <div>
+                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">{tile.label}</p>
+                <p className="mt-1.5 text-[24px] font-bold leading-none tabular-nums text-slate-900">
+                  {formatNumber(tile.value)}
+                </p>
+              </div>
+              <span className={cn('flex h-9 w-9 items-center justify-center rounded-lg border', tile.tone)}>
+                <Icon size={16} />
+              </span>
+            </article>
+          );
+        })}
+      </section>
 
       {error && (
-        <div className="mx-5 mt-4 rounded-[4px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-800 sm:mx-7">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-700">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-[12.5px] text-zinc-500">
-          <Loader2 size={16} className="mr-2 animate-spin text-zinc-700" />
+        <Card bodyClassName="flex items-center justify-center py-12 text-[12px] text-slate-500">
+          <Loader2 size={16} className="mr-2 animate-spin text-blue-600" />
           Loading review queue…
-        </div>
+        </Card>
       ) : queue.length === 0 ? (
-        <EmptyState
-          icon={CheckCircle2}
-          title="Review queue is clear"
-          description="Documents with low extraction reliability, validation mismatches, or quality warnings will appear here."
-          className="py-20"
-        />
+        <Card>
+          <EmptyState
+            icon={CheckCircle2}
+            title="Review queue is clear"
+            description="Documents with low extraction reliability, validation mismatches, or quality warnings will appear here."
+          />
+        </Card>
       ) : (
         <>
-          {/* Compact Queue Selector Strip */}
-          <div className="border-b border-zinc-200 bg-surface px-5 py-2.5 sm:px-7">
+          {/* Compact Review Queue selector bar so the side-by-side workspace gets full width */}
+          <Card
+            title="Review queue"
+            subtitle={`${queue.length} open case${queue.length === 1 ? '' : 's'} · 1 card per document`}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search queue..."
+                    className="input h-8 w-[180px] pl-8 text-[12px]"
+                  />
+                </div>
+                <select
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value as PriorityFilter)}
+                  className="select h-8 w-[100px] text-[12px]"
+                >
+                  <option value="All">All</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={refreshing}
+                  onClick={() => void handleRefresh()}
+                  leftIcon={<RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />}
+                >
+                  {refreshing ? 'Refreshing…' : 'Refresh'}
+                </Button>
+              </div>
+            }
+            bodyClassName="p-2.5"
+          >
             {filteredQueue.length === 0 ? (
-              <p className="py-2 text-center text-[12px] text-zinc-500">
+              <p className="py-3 text-center text-[12px] text-slate-500">
                 No review cases match your search or priority filter.
               </p>
             ) : (
-              <div className="flex gap-2 overflow-x-auto pb-0.5">
+              <div className="flex gap-2 overflow-x-auto pb-1">
                 {filteredQueue.map((item) => {
                   const doc = docById.get(item.documentId);
                   const active = item.documentId === selectedDocId;
@@ -478,18 +480,18 @@ export default function ReviewPage() {
                         setSearchParams({ doc: item.documentId }, { replace: true });
                       }}
                       className={cn(
-                        'flex min-w-[230px] max-w-[290px] shrink-0 items-start gap-2.5 rounded-[4px] border px-3 py-2 text-left transition-colors',
+                        'flex min-w-[230px] max-w-[290px] shrink-0 items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition',
                         active
-                          ? 'border-zinc-900 bg-white shadow-[inset_2px_0_0_#16a34a]'
-                          : 'border-zinc-200 bg-white/75 hover:border-zinc-300 hover:bg-white',
+                          ? 'border-blue-300 bg-blue-50/70 ring-1 ring-blue-500/15'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
                       )}
                     >
                       <DocumentTypeIcon type={doc?.type ?? 'Other'} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12px] font-medium text-zinc-900">
+                        <p className="truncate text-[12px] font-semibold text-slate-800">
                           {doc?.name ?? item.documentId}
                         </p>
-                        <p className="truncate font-mono text-[10.5px] text-zinc-500">
+                        <p className="truncate text-[10.5px] text-slate-500">
                           {doc?.type ?? 'Document'} · {itemAttention} flagged · {formatRelativeTime(item.submittedAt)}
                         </p>
                       </div>
@@ -499,61 +501,51 @@ export default function ReviewPage() {
                 })}
               </div>
             )}
-          </div>
+          </Card>
 
           {activeCase && (
-            <div className="border-b border-zinc-200">
-              {/* Active Case Utility Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-5 py-3 sm:px-7">
-                <div className="min-w-0">
-                  <h3 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-zinc-950">
-                    {activeDoc?.name ?? activeCase.documentId}
-                  </h3>
-                  <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                    {activeDoc?.type ?? 'Document'} ·{' '}
-                    <span className="font-mono text-zinc-700">{allCaseFields.length}</span> total field
-                    {allCaseFields.length === 1 ? '' : 's'} ·{' '}
-                    <span className="font-mono font-medium text-amber-800">{attentionCount}</span> require
-                    {attentionCount === 1 ? 's' : ''} attention
-                  </p>
-                </div>
+            <Card
+              title={activeDoc?.name ?? activeCase.documentId}
+              subtitle={`${activeDoc?.type ?? 'Document'} · ${allCaseFields.length} total field${allCaseFields.length === 1 ? '' : 's'} · ${attentionCount} require${attentionCount === 1 ? 's' : ''} attention`}
+              actions={
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     to={`/pipeline?doc=${activeCase.documentId}`}
-                    className="inline-flex h-7 items-center rounded-[4px] border border-zinc-200 bg-white px-2.5 text-[11.5px] font-medium text-zinc-700 hover:border-zinc-300 hover:bg-surface"
+                    className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Pipeline
                   </Link>
                   <Link
                     to={`/extraction?doc=${activeCase.documentId}`}
-                    className="inline-flex h-7 items-center rounded-[4px] border border-zinc-200 bg-white px-2.5 text-[11.5px] font-medium text-zinc-700 hover:border-zinc-300 hover:bg-surface"
+                    className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Final Verification
                   </Link>
                   {activeDoc && (
                     <Button
                       variant="outline"
-                      size="xs"
+                      size="sm"
                       onClick={() => void handleDownload()}
-                      leftIcon={<Download size={12.5} />}
+                      leftIcon={<Download size={13} />}
                     >
                       Download
                     </Button>
                   )}
                 </div>
-              </div>
-
-              {/* Side-by-side Split Workbench */}
-              <div className="grid grid-cols-1 divide-y divide-zinc-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-                {/* LEFT PANEL: Archival Document Stage (sticky) */}
+              }
+              bodyClassName="p-0"
+            >
+              {/* Side-by-side workspace: Left = Original Document (sticky on desktop), Right = All Extracted Fields */}
+              <div className="grid grid-cols-1 gap-0 divide-y divide-slate-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+                {/* LEFT PANEL: Original Document */}
                 <section
                   aria-label="Original document viewer"
-                  className="flex flex-col bg-stage lg:col-span-6 lg:sticky lg:top-[52px] lg:self-start"
+                  className="flex flex-col bg-slate-50/70 lg:col-span-6 lg:sticky lg:top-[76px] lg:self-start"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/90 bg-white/90 px-4 py-2 text-[11.5px] font-medium text-zinc-600">
-                    <span className="inline-flex items-center gap-1.5 text-zinc-800">
-                      <Eye size={13} className="text-zinc-400" />
-                      Source document
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-2 text-[11px] font-semibold text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 uppercase tracking-wide text-slate-500">
+                      <Eye size={13} />
+                      Original Document
                     </span>
                     <div className="flex items-center gap-1">
                       {isImage && previewStatus === 'ready' && (
@@ -640,7 +632,7 @@ export default function ReviewPage() {
                     ) : isImage ? (
                       <>
                         {!imageLoaded && (
-                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-stage/85 text-[12px] text-zinc-600">
+                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-50/80 text-[12px] text-slate-500">
                             <Loader2 size={15} className="mr-2 animate-spin text-blue-600" />
                             Rendering image…
                           </div>
@@ -662,7 +654,7 @@ export default function ReviewPage() {
                               : { width: `${Math.round(imageZoom * 100)}%`, maxWidth: 'none' }
                           }
                           className={cn(
-                            'rounded-[2px] border border-zinc-300/70 bg-white object-contain shadow-card transition-opacity',
+                            'rounded border border-slate-200 bg-white object-contain shadow-sm transition-opacity',
                             imageZoom === 1 && 'max-h-[66vh] w-auto',
                             imageLoaded ? 'opacity-100' : 'opacity-0',
                           )}
@@ -673,7 +665,7 @@ export default function ReviewPage() {
                         key={activeCase.documentId}
                         src={pdfSrc}
                         title={activeDoc?.name ?? 'Document preview'}
-                        className="h-[66vh] min-h-[520px] w-full rounded-[3px] border border-zinc-300/70 bg-white"
+                        className="h-[66vh] min-h-[520px] w-full rounded border border-slate-200 bg-white"
                       />
                     ) : null}
                   </div>
@@ -780,47 +772,48 @@ export default function ReviewPage() {
                     )}
                   </div>
 
-                  {/* Extracted fields header & underline tabs */}
-                  <div className="px-5 pt-4 pb-2">
-                    <div className="mb-0 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200">
-                      <div className="flex items-center gap-4">
+                  {/* Extracted fields header & All/Attention toggle */}
+                  <div className="p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-[12px] font-semibold uppercase tracking-wide text-slate-600">
+                        Extracted Information ({displayedFields.length})
+                      </h3>
+                      <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
                         <button
                           type="button"
                           onClick={() => setFieldView('all')}
                           className={cn(
-                            '-mb-px border-b-2 pb-2 text-[12px] font-medium transition-colors',
+                            'rounded px-2.5 py-1 font-semibold transition',
                             fieldView === 'all'
-                              ? 'border-zinc-900 text-zinc-950'
-                              : 'border-transparent text-zinc-500 hover:text-zinc-800',
+                              ? 'bg-ink text-white shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900',
                           )}
                         >
-                          All fields
-                          <span className="ml-1.5 font-mono text-[11px] text-zinc-400">{allCaseFields.length}</span>
+                          All fields ({allCaseFields.length})
                         </button>
                         <button
                           type="button"
                           onClick={() => setFieldView('attention')}
                           className={cn(
-                            '-mb-px border-b-2 pb-2 text-[12px] font-medium transition-colors',
+                            'rounded px-2.5 py-1 font-semibold transition',
                             fieldView === 'attention'
-                              ? 'border-amber-600 text-zinc-950'
-                              : 'border-transparent text-zinc-500 hover:text-zinc-800',
+                              ? 'bg-ink text-white shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900',
                           )}
                         >
-                          Needs attention
-                          <span className="ml-1.5 font-mono text-[11px] text-amber-700">{attentionFields.length}</span>
+                          Needs attention ({attentionFields.length})
                         </button>
                       </div>
                     </div>
 
                     {displayedFields.length === 0 ? (
-                      <p className="py-6 text-center text-[12px] text-zinc-500">
+                      <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-3 text-[12px] text-slate-600">
                         {fieldView === 'attention'
                           ? 'No individual fields are flagged. Switch to "All fields" to inspect all extracted values.'
                           : 'No extracted fields were recorded for this document.'}
                       </p>
                     ) : (
-                      <ol className="-mx-5 divide-y divide-zinc-100">
+                      <ol className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-white">
                         {displayedFields.map((flag, idx) => {
                           const statusMeta = fieldStatusMeta(
                             flag.status,
@@ -839,11 +832,11 @@ export default function ReviewPage() {
                             <li
                               key={flag.id}
                               className={cn(
-                                'border-l-2 px-5 py-3 transition-colors',
-                                isBlocking && 'border-l-red-600 bg-red-50/30',
-                                !isBlocking && isWarning && 'border-l-amber-500 bg-amber-50/30',
-                                !isBlocking && !isWarning && !isAbsentOptional && 'border-l-transparent bg-white',
-                                isAbsentOptional && 'border-l-transparent bg-surface/60',
+                                'p-3.5 transition-colors',
+                                isBlocking && 'border-l-4 border-l-red-500 bg-red-50/25',
+                                !isBlocking && isWarning && 'border-l-4 border-l-amber-400 bg-amber-50/25',
+                                !isBlocking && !isWarning && !isAbsentOptional && 'border-l-4 border-l-emerald-400/70',
+                                isAbsentOptional && 'border-l-4 border-l-slate-200 bg-slate-50/40',
                               )}
                             >
                               <div className="flex flex-wrap items-center gap-2">
@@ -992,9 +985,9 @@ export default function ReviewPage() {
                   </div>
 
                   {/* Document-level Accept / Reject footer */}
-                  <div className="space-y-3 border-t border-zinc-200 bg-surface px-5 py-4">
+                  <div className="space-y-3 bg-slate-50/50 p-4">
                     {!canAccept && blockingReasons.length > 0 && (
-                      <div className="rounded-[4px] border border-red-200 bg-red-50 px-3 py-2.5 text-[11.5px] text-red-800">
+                      <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-[11.5px] text-red-800">
                         <p className="flex items-center gap-1.5 font-semibold">
                           <AlertTriangle size={14} className="shrink-0 text-red-600" />
                           Cannot accept this document until mandatory checks pass
@@ -1014,13 +1007,13 @@ export default function ReviewPage() {
                         if (commentError) setCommentError('');
                       }}
                       rows={2}
-                      placeholder="Add reviewer notes (required when rejecting)…"
-                      className="w-full rounded-[4px] border border-zinc-200 bg-white px-3 py-2 text-[12px] text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
+                      placeholder="Add document-level notes (required when rejecting)…"
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
                     />
-                    {commentError && <p className="text-[11.5px] text-red-700">{commentError}</p>}
+                    {commentError && <p className="text-[11.5px] text-red-600">{commentError}</p>}
                     <div className="flex flex-wrap items-center gap-2">
                       <Button
-                        variant="success"
+                        variant="primary"
                         size="sm"
                         disabled={submitting || !canAccept}
                         title={
@@ -1034,11 +1027,12 @@ export default function ReviewPage() {
                         Accept
                       </Button>
                       <Button
-                        variant="danger-outline"
+                        variant="outline"
                         size="sm"
                         disabled={submitting}
                         onClick={() => void handleDecision('rejected')}
                         leftIcon={<ThumbsDown size={13} />}
+                        className="border-red-200 text-red-600 hover:bg-red-50"
                       >
                         Reject
                       </Button>
@@ -1046,32 +1040,28 @@ export default function ReviewPage() {
                   </div>
                 </section>
               </div>
-            </div>
+            </Card>
           )}
 
           {decisionList.length > 0 && (
-            <section className="px-5 py-6 sm:px-7">
-              <h3 className="section-heading pb-3">Recent decisions</h3>
-              <div className="divide-y divide-zinc-100 border-t border-zinc-200">
-                {decisionList.slice(0, 6).map((dec) => (
-                  <div key={`${dec.documentId}-${dec.decidedAt}`} className="flex flex-wrap items-start justify-between gap-3 py-3 text-[12px]">
-                    <div className="min-w-0">
-                      <p className="font-medium text-zinc-900">
-                        {docById.get(dec.documentId)?.name ?? dec.documentId}
-                        <span className="mx-1.5 text-zinc-300">·</span>
-                        <span className={dec.decision === 'approved' ? 'text-emerald-700' : 'text-red-700'}>
-                          {dec.decision === 'approved' ? 'Accepted' : 'Rejected'}
-                        </span>
-                      </p>
-                      {dec.comments && <p className="mt-0.5 text-[11.5px] text-zinc-500">{dec.comments}</p>}
-                    </div>
-                    <span className="shrink-0 font-mono text-[11px] text-zinc-400">
-                      {dec.reviewer} · {formatDateTime(dec.decidedAt)}
-                    </span>
+            <Card title="Recent decisions" bodyClassName="divide-y divide-slate-100 p-0">
+              {decisionList.slice(0, 5).map((dec) => (
+                <div key={`${dec.documentId}-${dec.decidedAt}`} className="flex items-start justify-between gap-3 px-4 py-2.5 text-[11.5px]">
+                  <div>
+                    <p className="font-semibold text-slate-800">
+                      {docById.get(dec.documentId)?.name ?? dec.documentId} —{' '}
+                      <span className={dec.decision === 'approved' ? 'text-emerald-700' : 'text-red-700'}>
+                        {dec.decision}
+                      </span>
+                    </p>
+                    <p className="text-slate-500">{dec.comments}</p>
                   </div>
-                ))}
-              </div>
-            </section>
+                  <span className="shrink-0 text-[10.5px] text-slate-400">
+                    {dec.reviewer} · {formatDateTime(dec.decidedAt)}
+                  </span>
+                </div>
+              ))}
+            </Card>
           )}
         </>
       )}

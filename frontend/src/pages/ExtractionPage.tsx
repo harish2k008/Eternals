@@ -332,230 +332,231 @@ export default function ExtractionPage() {
   const imageQualityIssues = extraction?.imageQualityIssues ?? selectedDoc.imageQualityIssues ?? [];
 
   return (
-    <div className="min-w-0">
-      {/* Header Band */}
-      <header className="flex flex-col gap-3 px-5 py-5 sm:px-7 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <DocumentTypeIcon type={selectedDoc.type} size="md" />
-          <div className="min-w-0">
-            <label htmlFor="extraction-document" className="block text-[10.5px] font-medium text-zinc-500">
-              Verified record
-            </label>
-            <div className="relative mt-0.5">
-              <select
-                id="extraction-document"
-                value={selectedDoc.id}
-                onChange={(e) => setSearchParams({ doc: e.target.value }, { replace: true })}
-                className="h-8 max-w-[260px] cursor-pointer appearance-none truncate rounded-[4px] border border-zinc-200 bg-white pl-2.5 pr-8 text-[12.5px] font-semibold text-zinc-900 hover:border-zinc-300 focus:border-zinc-900 sm:max-w-[360px]"
-              >
-                {documents.map((doc) => (
-                  <option key={doc.id} value={doc.id}>
-                    {doc.name} · {doc.type}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+    <div className="space-y-3.5">
+      <Card bodyClassName="p-0">
+        <div className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <DocumentTypeIcon type={selectedDoc.type} size="md" />
+            <div className="min-w-0">
+              <label htmlFor="extraction-document" className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                Document
+              </label>
+              <div className="relative mt-0.5">
+                <select
+                  id="extraction-document"
+                  value={selectedDoc.id}
+                  onChange={(e) => setSearchParams({ doc: e.target.value }, { replace: true })}
+                  className="h-7 max-w-[260px] cursor-pointer appearance-none truncate rounded-md border border-slate-200 bg-white pl-2 pr-7 text-[12.5px] font-semibold text-slate-800 sm:max-w-[340px]"
+                >
+                  {documents.map((doc) => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.name} · {doc.type}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={13} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400" />
+              </div>
             </div>
+            <StatusBadge status={selectedDoc.status} />
           </div>
-          <StatusBadge status={selectedDoc.status} />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={refreshing || loading}
+              onClick={() => void handleRefresh()}
+              leftIcon={<RefreshCw size={13} className={cn((refreshing || loading) && 'animate-spin')} />}
+            >
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!isVerifiedForResults || exportingFormat !== null}
+              onClick={() => void handleExport('csv')}
+              leftIcon={
+                exportingFormat === 'csv' ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <Download size={13} />
+                )
+              }
+            >
+              Download CSV
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!isVerifiedForResults || exportingFormat !== null}
+              onClick={() => void handleExport('xlsx')}
+              leftIcon={
+                exportingFormat === 'xlsx' ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <FileSpreadsheet size={13} />
+                )
+              }
+            >
+              Download Excel
+            </Button>
+            <Link
+              to={`/documents?doc=${selectedDoc.id}`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Eye size={13} />
+              Source
+            </Link>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={refreshing || loading}
-            onClick={() => void handleRefresh()}
-            leftIcon={<RefreshCw size={13} className={cn((refreshing || loading) && 'animate-spin')} />}
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!isVerifiedForResults || exportingFormat !== null}
-            onClick={() => void handleExport('csv')}
-            leftIcon={
-              exportingFormat === 'csv' ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Download size={13} />
-              )
-            }
-          >
-            Export CSV
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={!isVerifiedForResults || exportingFormat !== null}
-            onClick={() => void handleExport('xlsx')}
-            leftIcon={
-              exportingFormat === 'xlsx' ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <FileSpreadsheet size={13} />
-              )
-            }
-          >
-            Export Excel
-          </Button>
-          <Link
-            to={`/documents?doc=${selectedDoc.id}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-zinc-200 bg-white px-2.5 text-[12px] font-medium text-zinc-700 hover:border-zinc-300 hover:bg-surface"
-          >
-            <Eye size={13} />
-            Source
-          </Link>
-        </div>
-      </header>
-
-      {/* Verification Seal Banner */}
-      <div className={cn('flex flex-wrap items-center justify-between gap-2 border-y px-5 py-2.5 text-[12px] sm:px-7', headline.tone)}>
-        <div className="flex items-center gap-2">
-          {workflowState === 'APPROVED' ? (
-            <ShieldCheck size={15} className="shrink-0" />
-          ) : workflowState === 'PENDING_REVIEW' || selectedDoc.status === 'pending_review' ? (
-            <UserCheck size={15} className="shrink-0" />
-          ) : (
-            <AlertTriangle size={15} className="shrink-0" />
-          )}
-          <span>
-            <strong className="font-semibold">{headline.label}:</strong> {headline.detail}
-          </span>
-        </div>
-        {extraction?.finalVerifiedAt && (
-          <span className="font-mono text-[11px] opacity-80">
-            Verified {formatDateTime(extraction.finalVerifiedAt)}
-          </span>
-        )}
-        {(workflowState === 'PENDING_REVIEW' || workflowState === 'VERIFICATION_FAILED') && (
-          <Link
-            to={`/review?doc=${selectedDoc.id}`}
-            className="inline-flex items-center gap-1 rounded-[4px] border border-current/25 bg-white/75 px-2.5 py-1 text-[11px] font-medium hover:bg-white"
-          >
-            Open Human Verification →
-          </Link>
-        )}
-      </div>
-
-      {/* Category Confirmation Strip */}
-      <div className="flex flex-col gap-2 border-b border-zinc-200 bg-surface px-5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-        <div className="min-w-0 text-[12px] text-zinc-600">
-          <span className="font-medium text-zinc-900">Document type:</span> {selectedDoc.type}
-          {selectedDoc.classificationConfidence !== null && selectedDoc.classificationConfidence !== undefined && (
-            <span className="ml-1.5 font-mono text-[11px] text-zinc-500">
-              ({selectedDoc.classificationConfidence.toFixed(0)}% confidence)
+        {/* Distinct verification outcome banner */}
+        <div className={cn('flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-[12px]', headline.tone)}>
+          <div className="flex items-center gap-2">
+            {workflowState === 'APPROVED' ? (
+              <ShieldCheck size={15} className="shrink-0" />
+            ) : workflowState === 'PENDING_REVIEW' || selectedDoc.status === 'pending_review' ? (
+              <UserCheck size={15} className="shrink-0" />
+            ) : (
+              <AlertTriangle size={15} className="shrink-0" />
+            )}
+            <span>
+              <strong className="font-semibold">{headline.label}:</strong> {headline.detail}
+            </span>
+          </div>
+          {extraction?.finalVerifiedAt && (
+            <span className="text-[11px] font-medium opacity-80">
+              Verified {formatDateTime(extraction.finalVerifiedAt)}
             </span>
           )}
+          {(workflowState === 'PENDING_REVIEW' || workflowState === 'VERIFICATION_FAILED') && (
+            <Link
+              to={`/review?doc=${selectedDoc.id}`}
+              className="inline-flex items-center gap-1 rounded-md border border-current/25 bg-white/70 px-2.5 py-1 text-[11px] font-semibold hover:bg-white"
+            >
+              Open Human Verification →
+            </Link>
+          )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <select
-            value={categoryDraft}
-            onChange={(e) => setCategoryDraft(e.target.value as DocumentType)}
-            aria-label="Correct document category"
-            className="h-7 rounded-[4px] border border-zinc-200 bg-white px-2 text-[11.5px] font-medium text-zinc-800 hover:border-zinc-300"
-          >
-            {DOCUMENT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={() => void handleCategorySave()}
-            disabled={savingCategory || (categoryDraft === selectedDoc.type && !selectedDoc.classificationNeedsReview)}
-            leftIcon={savingCategory ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-          >
-            {categoryDraft !== selectedDoc.type ? 'Update & re-extract' : 'Confirm'}
-          </Button>
-        </div>
-      </div>
 
-      {/* Open Hairline Summary Ledger */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-zinc-200 border-b border-zinc-200 lg:grid-cols-4 lg:divide-y-0">
-        <div className="px-5 py-3.5 sm:px-7">
-          <p className="text-[11px] font-medium text-zinc-500">Human verification</p>
-          <p className="mt-1 text-[13px] font-semibold text-zinc-900">
-            {humanReviewRequired
-              ? workflowState === 'APPROVED'
-                ? 'Required · Completed'
-                : 'Required · Pending'
-              : workflowState === 'APPROVED'
-                ? 'Not required'
-                : 'Pending checks'}
-          </p>
-          <p className="mt-0.5 text-[11px] text-zinc-400">
-            {humanReviewRequired ? 'Flagged items escalated' : 'Automatic verification'}
-          </p>
-        </div>
-        <div className="px-5 py-3.5 sm:px-6">
-          <p className="text-[11px] font-medium text-zinc-500">Math validation</p>
-          <p
-            className={cn(
-              'mt-1 text-[13px] font-semibold',
-              !mathValidation?.applicable
-                ? 'text-zinc-600'
-                : mathValidation.passed
-                  ? 'text-emerald-700'
-                  : 'text-red-700',
+        {/* Category row */}
+        <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 text-[11.5px] text-slate-600">
+            <span className="font-semibold text-slate-800">Document type:</span> {selectedDoc.type}
+            {selectedDoc.classificationConfidence !== null && selectedDoc.classificationConfidence !== undefined && (
+              <span className="ml-1.5 text-slate-500">
+                ({selectedDoc.classificationConfidence.toFixed(0)}% reliability)
+              </span>
             )}
-          >
-            {!mathValidation?.applicable
-              ? 'Not applicable'
-              : mathValidation.passed
-                ? `Passed (${mathValidation.checks.length} checks)`
-                : `Mismatch (${mathValidation.failedCount} failed)`}
-          </p>
-          <p className="mt-0.5 text-[11px] text-zinc-400">
-            {mathValidation?.taxInclusive ? 'Tax-inclusive pricing detected' : selectedDoc.type === 'Invoice' ? 'Subtotal, tax & total checks' : 'Invoice arithmetic checks only'}
-          </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <select
+              value={categoryDraft}
+              onChange={(e) => setCategoryDraft(e.target.value as DocumentType)}
+              aria-label="Correct document category"
+              className="h-7 rounded-md border border-slate-200 bg-white px-2 text-[11.5px] font-medium text-slate-700"
+            >
+              {DOCUMENT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCategorySave()}
+              disabled={savingCategory || (categoryDraft === selectedDoc.type && !selectedDoc.classificationNeedsReview)}
+              leftIcon={savingCategory ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+            >
+              {categoryDraft !== selectedDoc.type ? 'Update & re-extract' : 'Confirm'}
+            </Button>
+          </div>
         </div>
-        <div className="px-5 py-3.5 sm:px-6">
-          <p className="text-[11px] font-medium text-zinc-500">Image quality</p>
-          <p
-            className={cn(
-              'mt-1 text-[13px] font-semibold capitalize',
-              imageQualityStatus === 'poor'
-                ? 'text-red-700'
-                : imageQualityStatus === 'warning'
-                  ? 'text-amber-700'
-                  : imageQualityStatus === 'good'
+
+        {/* Summary strip */}
+        <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100 lg:grid-cols-4">
+          <div className="bg-white px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Human verification</p>
+            <p className="mt-1 text-[13.5px] font-bold text-slate-900">
+              {humanReviewRequired
+                ? workflowState === 'APPROVED'
+                  ? 'Required · Completed'
+                  : 'Required · Pending'
+                : workflowState === 'APPROVED'
+                  ? 'Not required'
+                  : 'Pending checks'}
+            </p>
+            <p className="mt-0.5 text-[10.5px] text-slate-500">
+              {humanReviewRequired ? 'Flagged items escalated to reviewer' : 'Risk-based automatic progression'}
+            </p>
+          </div>
+          <div className="bg-white px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Math validation</p>
+            <p
+              className={cn(
+                'mt-1 text-[13.5px] font-bold',
+                !mathValidation?.applicable
+                  ? 'text-slate-600'
+                  : mathValidation.passed
                     ? 'text-emerald-700'
-                    : 'text-zinc-600',
-            )}
-          >
-            {imageQualityStatus ? imageQualityStatus : 'N/A (non-image)'}
-          </p>
-          <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
-            {imageQualityScore !== null && imageQualityScore !== undefined
-              ? `Sharpness ${imageQualityScore.toFixed(1)}`
-              : imageQualityStatus === 'skipped'
-                ? 'Check skipped'
-                : 'Digital layer'}
-          </p>
+                    : 'text-red-700',
+              )}
+            >
+              {!mathValidation?.applicable
+                ? 'Not applicable'
+                : mathValidation.passed
+                  ? `Passed (${mathValidation.checks.length} checks)`
+                  : `Mismatch (${mathValidation.failedCount} failed)`}
+            </p>
+            <p className="mt-0.5 text-[10.5px] text-slate-500">
+              {mathValidation?.taxInclusive ? 'Tax-inclusive pricing detected' : selectedDoc.type === 'Invoice' ? 'Subtotal, tax & total checks' : 'Invoice arithmetic checks only'}
+            </p>
+          </div>
+          <div className="bg-white px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Image quality</p>
+            <p
+              className={cn(
+                'mt-1 text-[13.5px] font-bold capitalize',
+                imageQualityStatus === 'poor'
+                  ? 'text-red-700'
+                  : imageQualityStatus === 'warning'
+                    ? 'text-amber-700'
+                    : imageQualityStatus === 'good'
+                      ? 'text-emerald-700'
+                      : 'text-slate-600',
+              )}
+            >
+              {imageQualityStatus ? imageQualityStatus : 'N/A (non-image)'}
+            </p>
+            <p className="mt-0.5 text-[10.5px] text-slate-500">
+              {imageQualityScore !== null && imageQualityScore !== undefined
+                ? `Sharpness ${imageQualityScore.toFixed(1)}`
+                : imageQualityStatus === 'skipped'
+                  ? 'Check skipped'
+                  : 'Digital document layer'}
+            </p>
+          </div>
+          <div className="bg-white px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Flagged fields</p>
+            <p className="mt-1 text-[13.5px] font-bold text-slate-900">
+              {ready ? `${extraction?.flaggedCount ?? 0} of ${extraction?.fields.length ?? 0}` : '—'}
+            </p>
+            <p className="mt-0.5 text-[10.5px] text-slate-500">
+              {ready ? `${extraction?.averageConfidence.toFixed(1) ?? '0.0'}% avg reliability` : 'Waiting for extraction'}
+            </p>
+          </div>
         </div>
-        <div className="px-5 py-3.5 sm:px-6">
-          <p className="text-[11px] font-medium text-zinc-500">Flagged fields</p>
-          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-zinc-900">
-            {ready ? `${extraction?.flaggedCount ?? 0} of ${extraction?.fields.length ?? 0}` : '—'}
-          </p>
-          <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
-            {ready ? `${extraction?.averageConfidence.toFixed(1) ?? '0.0'}% avg confidence` : 'Waiting for extraction'}
-          </p>
-        </div>
-      </div>
+      </Card>
 
       {error && (
-        <div className="mx-5 mt-4 rounded-[4px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-800 sm:mx-7">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-700">
           {error}
         </div>
       )}
 
       {imageQualityIssues.length > 0 && (
-        <div className="mx-5 mt-4 rounded-[4px] border border-amber-200 bg-amber-50/80 px-4 py-3 text-[12px] text-amber-900 sm:mx-7">
+        <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-3 text-[12px] text-amber-900">
           <p className="font-semibold">Image quality findings</p>
           <ul className="mt-1 space-y-0.5 text-[11.5px] text-amber-800">
             {imageQualityIssues.map((issue, idx) => (
@@ -632,80 +633,74 @@ export default function ExtractionPage() {
           />
         </Card>
       ) : (
-        <div className="divide-y divide-zinc-200">
+        <div className="space-y-3.5">
           {extraction.summary && (
-            <section className="px-5 py-5 sm:px-7">
-              <h3 className="section-heading">Document summary</h3>
-              <p className="mt-2 max-w-4xl border-l-2 border-zinc-300 pl-4 text-[13px] leading-relaxed text-zinc-700">
-                {extraction.summary}
-              </p>
-            </section>
+            <Card title="Document summary" bodyClassName="p-4 text-[12.5px] leading-relaxed text-slate-700">
+              {extraction.summary}
+            </Card>
           )}
 
           {/* Original uploaded document preview (raw OCR text display removed) */}
-          <section className="px-5 py-6 sm:px-7">
-            <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="section-heading">Original uploaded document</h3>
-                <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                  {extraction.containsHandwriting
-                    ? 'Preserved handwritten source document'
-                    : 'Preserved source document'}
-                </p>
-              </div>
-              {extraction.containsHandwriting && (
-                <Badge className="border-zinc-200 bg-surface text-zinc-700">
+          <Card
+            title="Original uploaded document"
+            subtitle={
+              extraction.containsHandwriting
+                ? 'Preserved handwritten source document'
+                : 'Preserved source document'
+            }
+            actions={
+              extraction.containsHandwriting ? (
+                <Badge className="border-blue-200 bg-blue-50 text-blue-700">
                   Handwritten content detected
                 </Badge>
-              )}
-            </header>
+              ) : undefined
+            }
+            bodyClassName="p-4"
+          >
             {previewError ? (
-              <p className="rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+              <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-[11.5px] text-red-700">
                 {previewError}
               </p>
             ) : !previewUrl ? (
-              <div className="flex h-48 items-center justify-center rounded-[4px] border border-zinc-200 bg-stage text-[12px] text-zinc-500">
+              <div className="flex h-48 items-center justify-center rounded border border-slate-200 bg-slate-50 text-[12px] text-slate-500">
                 <Loader2 size={15} className="mr-2 animate-spin" />
                 Loading preview…
               </div>
             ) : selectedDoc.mimeType?.startsWith('image/') ? (
-              <div className="flex justify-center rounded-[4px] border border-zinc-200 bg-stage p-4">
+              <div className="flex justify-center rounded border border-slate-200 bg-slate-50 p-2">
                 <img
                   src={previewUrl}
                   alt={selectedDoc.name}
-                  className="max-h-[420px] w-auto rounded-[2px] border border-zinc-300/60 bg-white object-contain shadow-card"
+                  className="max-h-[380px] w-auto rounded object-contain"
                 />
               </div>
             ) : selectedDoc.mimeType === 'application/pdf' || selectedDoc.extension === 'pdf' ? (
               <iframe
                 src={previewUrl}
                 title={selectedDoc.name}
-                className="h-[420px] w-full rounded-[4px] border border-zinc-200 bg-white"
+                className="h-[380px] w-full rounded border border-slate-200 bg-white"
               />
             ) : (
-              <p className="rounded-[4px] border border-zinc-200 bg-stage px-3 py-6 text-center text-[12px] text-zinc-500">
+              <p className="rounded border border-slate-200 bg-slate-50 px-3 py-4 text-center text-[12px] text-slate-500">
                 Preview is unavailable for this file type.
               </p>
             )}
-          </section>
+          </Card>
 
           {/* Clean, human-readable structured table (no raw JSON) */}
-          <section className="min-w-0">
-            <header className="px-5 pb-3 pt-6 sm:px-7">
-              <h3 className="section-heading">Extracted {selectedDoc.type} fields</h3>
-              <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                Structured verified values retrieved directly from PostgreSQL
-              </p>
-            </header>
-            <div className="overflow-x-auto border-t border-zinc-200/80">
+          <Card
+            title={`Extracted ${selectedDoc.type} fields`}
+            subtitle="Structured verified values retrieved directly from PostgreSQL"
+            bodyClassName="overflow-x-auto p-0"
+          >
             <table className="w-full min-w-[680px] border-collapse text-left text-[12.5px]">
               <thead>
-                <tr className="border-b border-zinc-200/80 bg-surface text-[11px] font-medium text-zinc-500">
-                  <th className="py-2 pl-5 pr-4 sm:pl-7">Field</th>
-                  <th className="px-4 py-2">Extracted value</th>
-                  <th className="px-4 py-2">Extraction reliability</th>
-                  <th className="px-4 py-2">Validation</th>
-                  <th className="py-2 pl-4 pr-5 text-right sm:pr-7">Edit</th>
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                  <th className="px-4 py-2.5">Field</th>
+                  <th className="px-4 py-2.5">Extracted Value</th>
+                  <th className="px-4 py-2.5">Extraction Reliability</th>
+                  <th className="px-4 py-2.5">Validation</th>
+                  <th className="px-4 py-2.5 text-right">Edit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -806,29 +801,25 @@ export default function ExtractionPage() {
                 })}
               </tbody>
             </table>
-            </div>
-          </section>
+          </Card>
 
           {/* Invoice Line Items table */}
           {lineItems.length > 0 && (
-            <section className="min-w-0">
-              <header className="px-5 pb-3 pt-6 sm:px-7">
-                <h3 className="section-heading">Invoice line items</h3>
-                <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                  {lineItems.length} item row{lineItems.length === 1 ? '' : 's'} extracted
-                </p>
-              </header>
-              <div className="overflow-x-auto border-t border-zinc-200/80">
+            <Card
+              title="Invoice line items"
+              subtitle={`${lineItems.length} item row${lineItems.length === 1 ? '' : 's'} extracted`}
+              bodyClassName="overflow-x-auto p-0"
+            >
               <table className="w-full min-w-[680px] border-collapse text-left text-[12px]">
                 <thead>
-                  <tr className="border-b border-zinc-200/80 bg-surface text-[11px] font-medium text-zinc-500">
-                    <th className="py-2 pl-5 pr-4 sm:pl-7">Description</th>
-                    <th className="px-4 py-2 text-right">Qty</th>
-                    <th className="px-4 py-2 text-right">Unit price</th>
-                    <th className="px-4 py-2 text-right">Tax %</th>
-                    <th className="px-4 py-2 text-right">Tax amount</th>
-                    <th className="px-4 py-2 text-right">Discount</th>
-                    <th className="py-2 pl-4 pr-5 text-right sm:pr-7">Item total</th>
+                  <tr className="border-b border-slate-200 bg-slate-50/80 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                    <th className="px-4 py-2.5">Description</th>
+                    <th className="px-4 py-2.5 text-right">Qty</th>
+                    <th className="px-4 py-2.5 text-right">Unit Price</th>
+                    <th className="px-4 py-2.5 text-right">Tax %</th>
+                    <th className="px-4 py-2.5 text-right">Tax Amount</th>
+                    <th className="px-4 py-2.5 text-right">Discount</th>
+                    <th className="px-4 py-2.5 text-right">Item Total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -849,39 +840,37 @@ export default function ExtractionPage() {
                   ))}
                 </tbody>
               </table>
-              </div>
-            </section>
+            </Card>
           )}
 
           {/* Invoice mathematical validation breakdown */}
           {mathValidation?.applicable && (
-            <section className="min-w-0">
-              <header className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-6 sm:px-7">
-                <div>
-                  <h3 className="section-heading">Invoice mathematical validation</h3>
-                  <p className="mt-0.5 text-[11.5px] text-zinc-500">{mathValidation.summary}</p>
-                </div>
+            <Card
+              title="Invoice mathematical validation"
+              subtitle={mathValidation.summary}
+              actions={
                 <Badge
                   className={
                     mathValidation.passed
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      : 'border-red-200 bg-red-50 text-red-800'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-red-200 bg-red-50 text-red-700'
                   }
                 >
                   <Calculator size={11} className="mr-1" />
                   {mathValidation.passed ? 'All checks valid' : `${mathValidation.failedCount} mismatch`}
                 </Badge>
-              </header>
-              <div className="overflow-x-auto border-t border-zinc-200/80">
+              }
+              bodyClassName="overflow-x-auto p-0"
+            >
               <table className="w-full min-w-[680px] border-collapse text-left text-[12px]">
                 <thead>
-                  <tr className="border-b border-zinc-200/80 bg-surface text-[11px] font-medium text-zinc-500">
-                    <th className="py-2 pl-5 pr-4 sm:pl-7">Calculation</th>
-                    <th className="px-4 py-2">Formula</th>
-                    <th className="px-4 py-2 text-right">Calculated</th>
-                    <th className="px-4 py-2 text-right">Extracted</th>
-                    <th className="px-4 py-2 text-right">Difference</th>
-                    <th className="py-2 pl-4 pr-5 sm:pr-7">Status</th>
+                  <tr className="border-b border-slate-200 bg-slate-50/80 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                    <th className="px-4 py-2.5">Calculation</th>
+                    <th className="px-4 py-2.5">Formula</th>
+                    <th className="px-4 py-2.5 text-right">Calculated</th>
+                    <th className="px-4 py-2.5 text-right">Extracted</th>
+                    <th className="px-4 py-2.5 text-right">Difference</th>
+                    <th className="px-4 py-2.5">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -914,19 +903,14 @@ export default function ExtractionPage() {
                   ))}
                 </tbody>
               </table>
-              </div>
-            </section>
+            </Card>
           )}
 
           {/* Validation rule summary */}
-          <section className="min-w-0">
-            <header className="border-b border-zinc-200/80 px-5 pb-3 pt-6 sm:px-7">
-              <h3 className="section-heading">Validation checks</h3>
-            </header>
-            <div className="divide-y divide-zinc-100">
+          <Card title="Validation checks" bodyClassName="divide-y divide-slate-100 p-0">
             {validation?.results && validation.results.length > 0 ? (
               validation.results.map((row) => (
-                <div key={row.id} className="flex items-start gap-2.5 px-5 py-3 text-[12px] sm:px-7">
+                <div key={row.id} className="flex items-start gap-2.5 px-4 py-2.5 text-[11.5px]">
                   {row.passed ? (
                     <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-600" />
                   ) : row.severity === 'error' ? (
@@ -944,7 +928,7 @@ export default function ExtractionPage() {
                         <Badge className="border-amber-200 bg-amber-50 text-amber-800">Optional inconsistency</Badge>
                       )}
                       {row.category === 'informational_warning' && (
-                        <Badge className="border-zinc-200 bg-surface text-zinc-600">Informational</Badge>
+                        <Badge className="border-slate-200 bg-slate-50 text-slate-600">Informational</Badge>
                       )}
                     </div>
                     <p className="text-slate-600">{row.message}</p>
@@ -952,10 +936,9 @@ export default function ExtractionPage() {
                 </div>
               ))
             ) : (
-              <p className="px-5 py-6 text-center text-[12px] text-zinc-500 sm:px-7">No validation rules recorded.</p>
+              <p className="px-4 py-5 text-center text-[11.5px] text-slate-500">No validation rules recorded.</p>
             )}
-            </div>
-          </section>
+          </Card>
         </div>
       )}
     </div>

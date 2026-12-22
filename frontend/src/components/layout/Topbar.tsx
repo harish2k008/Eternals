@@ -7,7 +7,6 @@ import {
   ChevronDown,
   CircleAlert,
   Copy,
-  LogOut,
   Menu,
   Search,
   Settings,
@@ -144,23 +143,29 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
-      <div className="flex h-[52px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-7">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-canvas/95 backdrop-blur">
+      <div className="flex min-h-[64px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-7">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onOpenSidebar}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-zinc-200 bg-white text-zinc-600 transition-colors hover:bg-surface lg:hidden"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 lg:hidden"
             aria-label="Open navigation"
           >
-            <Menu size={16} />
+            <Menu size={18} />
           </button>
-          <div className="flex min-w-0 items-center gap-2 text-[13px]">
-            <span className="hidden text-zinc-400 sm:inline">Eternals</span>
-            <span className="hidden text-zinc-300 sm:inline">/</span>
-            <h1 className="truncate font-semibold tracking-[-0.015em] text-zinc-950">
-              {meta.title}
-            </h1>
+          <div className="min-w-0">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[10.5px] font-medium text-slate-400">
+              <span>Pages</span>
+              <span>/</span>
+              <span className="truncate text-slate-600">{meta.breadcrumb}</span>
+            </nav>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <h1 className="truncate text-[21px] font-bold leading-tight tracking-[-0.025em] text-slate-900">
+                {meta.title}
+              </h1>
+              <p className="hidden truncate text-[11.5px] text-slate-500 xl:block">{meta.subtitle}</p>
+            </div>
           </div>
         </div>
 
@@ -168,8 +173,8 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
           <div ref={searchRef} className="relative hidden md:block">
             <form onSubmit={submitSearch} className="relative">
               <Search
-                size={13.5}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
                 ref={searchInputRef}
@@ -181,15 +186,15 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
                 onFocus={() => setSearchOpen(true)}
                 placeholder="Search documents..."
                 aria-label="Search documents"
-                className="h-8 w-[200px] rounded-[4px] border border-zinc-200 bg-surface pl-8 pr-8 text-[12px] text-zinc-800 transition-colors placeholder:text-zinc-400 hover:border-zinc-300 focus:border-zinc-900 focus:bg-white lg:w-[250px]"
+                className="h-9 w-[210px] rounded-md border border-slate-200 bg-white pl-8 pr-11 text-[12px] text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 lg:w-[250px]"
               />
-              <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-[3px] border border-zinc-200 bg-white px-1 py-0.5 font-mono text-[9.5px] leading-none text-zinc-400 lg:block">
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-400 lg:block">
                 /
               </kbd>
             </form>
 
             {searchOpen && searchValue.trim().length > 0 && (
-              <div className="absolute right-0 top-[calc(100%+6px)] z-40 w-[340px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-pop">
+              <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[340px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-pop">
                 <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
                   <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
                     Documents
@@ -248,10 +253,10 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
 
           <Link
             to="/documents"
-            className="inline-flex h-8 w-8 items-center justify-center rounded border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 md:hidden"
             aria-label="Search documents"
           >
-            <Search size={15} />
+            <Search size={16} />
           </Link>
 
           <div ref={notificationsRef} className="relative">
@@ -262,20 +267,20 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
                 setProfileOpen(false);
               }}
               className={cn(
-                'relative inline-flex h-8 w-8 items-center justify-center rounded border bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900',
+                'relative inline-flex h-9 w-9 items-center justify-center rounded-md border bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900',
                 notificationsOpen ? 'border-slate-300 bg-slate-50' : 'border-slate-200',
               )}
               aria-label={`Notifications${pendingReviewCount > 0 ? `, ${pendingReviewCount} documents need review` : ''}`}
               aria-expanded={notificationsOpen}
             >
-              <Bell size={15} />
+              <Bell size={16} />
               {unreadNotificationsCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500 ring-2 ring-white" />
+                <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-orange-500 ring-2 ring-white" />
               )}
             </button>
 
             {notificationsOpen && (
-              <div className="absolute right-0 top-[calc(100%+6px)] z-40 w-[320px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-pop">
+              <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[320px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-pop">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2.5">
                   <div>
                     <p className="text-[12px] font-semibold text-slate-800">Notifications</p>
@@ -296,7 +301,7 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
                         {clearingAll ? 'Clearing…' : 'Clear all'}
                       </button>
                     )}
-                    <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+                    <span className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-700">
                       {pendingReviewCount} need review
                     </span>
                   </div>
@@ -358,23 +363,25 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
                 setNotificationsOpen(false);
               }}
               className={cn(
-                'flex h-8 items-center gap-2 rounded border bg-white py-1 pl-1 pr-2 transition-colors hover:bg-slate-50',
-                profileOpen ? 'border-slate-300 bg-slate-50' : 'border-slate-200',
+                'flex h-9 items-center gap-2 rounded-md border bg-white py-1 pl-1 pr-1.5 shadow-sm transition hover:bg-slate-50',
+                profileOpen ? 'border-slate-300' : 'border-slate-200',
               )}
               aria-label="Open profile menu"
               aria-expanded={profileOpen}
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded bg-ink text-[10px] font-semibold text-white">
+              <span className="relative flex h-7 w-7 items-center justify-center rounded-[5px] bg-ink text-[10px] font-bold text-white">
                 {initials}
+                <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-[1.5px] border-white bg-emerald-500" />
               </span>
               <span className="hidden text-left leading-tight xl:block">
-                <span className="block text-[11.5px] font-medium text-slate-800">{user?.fullName ?? 'Account'}</span>
+                <span className="block text-[11.5px] font-semibold text-slate-800">{user?.fullName ?? 'Account'}</span>
+                <span className="block text-[9.5px] text-slate-500">{user?.role ?? 'Member'}</span>
               </span>
-              <ChevronDown size={12.5} className="hidden text-slate-400 sm:block" />
+              <ChevronDown size={13} className="hidden text-slate-400 sm:block" />
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-[calc(100%+6px)] z-40 w-[232px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-pop">
+              <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[244px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-pop">
                 <div className="flex items-center gap-2.5 border-b border-slate-100 px-3.5 py-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink text-[11px] font-bold text-white">
                     {initials}
@@ -409,9 +416,11 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
                       setProfileOpen(false);
                       logout();
                     }}
-                    className="flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-[12px] font-medium text-red-600 transition-colors hover:bg-red-50"
+                    className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12px] font-medium text-red-600 transition hover:bg-red-50"
                   >
-                    <LogOut size={13.5} className="text-red-500" />
+                    <span className="flex h-3.5 w-3.5 items-center justify-center">
+                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                    </span>
                     Sign out
                   </button>
                 </div>

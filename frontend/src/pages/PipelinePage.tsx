@@ -56,10 +56,10 @@ const stageStatusMeta: Record<
   },
   current: {
     label: 'In Progress',
-    badge: 'border-zinc-300 bg-zinc-100 text-zinc-800',
-    circle: 'border-zinc-900 bg-zinc-900 text-white',
-    connector: 'bg-zinc-300',
-    dot: 'bg-zinc-700',
+    badge: 'border-blue-200 bg-blue-50 text-blue-700',
+    circle: 'border-blue-600 bg-blue-600 text-white ring-4 ring-blue-100',
+    connector: 'bg-blue-200',
+    dot: 'bg-blue-500',
   },
   warning: {
     label: 'Needs Review',
@@ -246,25 +246,25 @@ export default function PipelinePage() {
   const failedStage = stages.find((s) => s.status === 'failed');
 
   return (
-    <div className="min-w-0">
-      {/* Dossier Header Band */}
-      <header className="border-b border-zinc-200 bg-surface px-5 py-5 sm:px-7">
+    <div className="space-y-3.5">
+      {/* Preserved original top summary card with metric strip & progress bar */}
+      <Card bodyClassName="p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <DocumentTypeIcon type={selectedDoc.type} size="md" />
             <div className="min-w-0">
               <label
                 htmlFor="pipeline-doc"
-                className="block text-[10.5px] font-medium text-zinc-500"
+                className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400"
               >
-                Tracking document
+                Document
               </label>
               <div className="relative mt-0.5">
                 <select
                   id="pipeline-doc"
                   value={selectedDoc.id}
                   onChange={(e) => setSearchParams({ doc: e.target.value }, { replace: true })}
-                  className="h-8 max-w-[280px] cursor-pointer appearance-none truncate rounded-[4px] border border-zinc-200 bg-white pl-2.5 pr-8 text-[12.5px] font-semibold text-zinc-900 hover:border-zinc-300 focus:border-zinc-900 sm:max-w-[400px]"
+                  className="h-7 max-w-[280px] cursor-pointer appearance-none truncate rounded-md border border-slate-200 bg-white pl-2 pr-7 text-[12.5px] font-semibold text-slate-800 sm:max-w-[380px]"
                 >
                   {documents.map((doc) => (
                     <option key={doc.id} value={doc.id}>
@@ -274,7 +274,7 @@ export default function PipelinePage() {
                 </select>
                 <ChevronDown
                   size={13}
-                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+                  className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400"
                 />
               </div>
             </div>
@@ -303,7 +303,7 @@ export default function PipelinePage() {
             ) : nextStep.primaryAction.to ? (
               <Link
                 to={nextStep.primaryAction.to}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-zinc-900 px-3 text-[12px] font-medium text-white transition-colors hover:bg-zinc-800"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-xs font-semibold text-white transition hover:bg-slate-800"
               >
                 {nextStep.primaryAction.label}
                 <ArrowRight size={13} />
@@ -312,14 +312,14 @@ export default function PipelinePage() {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 divide-y divide-zinc-200 border-t border-zinc-200 pt-4 sm:grid-cols-5 sm:divide-x sm:divide-y-0">
-          <div className="py-1 sm:pr-4">
-            <p className="text-[11px] font-medium text-zinc-500">Status</p>
-            <p className="mt-0.5 text-[13px] font-semibold text-zinc-900">{nextStep.statusLabel}</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3.5 sm:grid-cols-5">
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Status</p>
+            <p className="mt-1 text-[13px] font-bold text-slate-800">{nextStep.statusLabel}</p>
           </div>
-          <div className="py-1 sm:px-4">
-            <p className="text-[11px] font-medium text-zinc-500">Verification</p>
-            <p className="mt-0.5 text-[13px] font-semibold text-zinc-900">
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Verification</p>
+            <p className="mt-1 text-[13px] font-bold text-slate-800">
               {selectedDoc.workflowState === 'APPROVED'
                 ? selectedDoc.humanReviewRequired
                   ? 'Verified (Reviewed)'
@@ -335,51 +335,51 @@ export default function PipelinePage() {
                         : 'In Progress'}
             </p>
           </div>
-          <div className="py-1 sm:px-4">
-            <p className="text-[11px] font-medium text-zinc-500">Progress</p>
-            <p className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-zinc-900">
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Progress</p>
+            <p className="mt-1 text-[13px] font-bold tabular-nums text-slate-800">
               {progressPct}% ({completedCount}/{stages.length})
             </p>
           </div>
-          <div className="py-1 sm:px-4">
-            <p className="text-[11px] font-medium text-zinc-500">Uploaded</p>
-            <p className="mt-0.5 font-mono text-[11.5px] text-zinc-700">
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Uploaded</p>
+            <p className="mt-1 text-[12px] font-semibold text-slate-700">
               {formatDateTime(selectedDoc.uploadedAt)}
             </p>
           </div>
-          <div className="py-1 sm:pl-4">
-            <p className="text-[11px] font-medium text-zinc-500">Duration</p>
-            <p className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-zinc-900">
-              {job?.durationMs ? formatDuration(job.durationMs) : isJobRunning ? 'Running' : '—'}
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Duration</p>
+            <p className="mt-1 text-[13px] font-bold tabular-nums text-slate-800">
+              {job?.durationMs ? formatDuration(job.durationMs) : isJobRunning ? 'In Progress' : '—'}
             </p>
           </div>
         </div>
 
-        <div className="mt-3.5 h-[3px] overflow-hidden rounded-full bg-zinc-200/80">
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
           <div
             className={cn(
-              'h-full transition-all duration-300',
+              'h-full rounded-full transition-all duration-300',
               selectedDoc.status === 'failed'
-                ? 'bg-red-600'
+                ? 'bg-red-500'
                 : selectedDoc.workflowState === 'APPROVED' || selectedDoc.status === 'verified'
-                  ? 'bg-seal'
+                  ? 'bg-emerald-500'
                   : selectedDoc.status === 'pending_review'
                     ? 'bg-amber-500'
-                    : 'bg-zinc-900',
+                    : 'bg-blue-600',
             )}
             style={{ width: `${Math.min(100, progressPct)}%` }}
           />
         </div>
-      </header>
+      </Card>
 
       {error && (
-        <div className="mx-5 mt-4 rounded-[4px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-800 sm:mx-7">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-700">
           {error}
         </div>
       )}
 
       {selectedDoc.status === 'failed' && (selectedDoc.errorMessage || job?.error) && (
-        <div className="mx-5 mt-4 flex items-start justify-between gap-3 rounded-[4px] border border-red-200 bg-red-50 p-3.5 text-[12px] text-red-800 sm:mx-7">
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3.5 text-[12px] text-red-800">
           <div className="flex items-start gap-2.5">
             <XCircle size={16} className="mt-0.5 shrink-0 text-red-600" />
             <div>
@@ -403,144 +403,147 @@ export default function PipelinePage() {
         </div>
       )}
 
-      {/* Open Two-Pane Dossier */}
-      <div className="grid grid-cols-1 xl:grid-cols-12">
-        <section className="min-w-0 xl:col-span-8">
-          <header className="border-b border-zinc-200 px-5 py-4 sm:px-7">
-            <h2 className="section-heading">Verification stages</h2>
-            <p className="mt-0.5 text-[11.5px] text-zinc-500">
-              End-to-end progression from upload to verified export
-            </p>
-          </header>
-          <ol className="divide-y divide-zinc-100">
-            {stages.map((stage, index) => {
-              const Icon = STAGE_ICONS[stage.id];
-              const meta = stageStatusMeta[stage.status];
-              const isLast = index === stages.length - 1;
+      {/* Preserved original 2-column layout (8 cols Pipeline stages with connectors + 4 cols Next Steps & Documents) */}
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
+        <div className="xl:col-span-8">
+          <Card
+            title="Document Progress"
+            subtitle="Step-by-step verification status for this document"
+            bodyClassName="p-0"
+          >
+            <ol className="divide-y divide-slate-100">
+              {stages.map((stage, index) => {
+                const Icon = STAGE_ICONS[stage.id];
+                const meta = stageStatusMeta[stage.status];
+                const isLast = index === stages.length - 1;
 
-              return (
-                <li key={stage.id} className="relative px-5 py-5 sm:px-7">
-                  {!isLast && (
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'absolute left-[35px] top-[52px] bottom-[-20px] w-px sm:left-[43px]',
-                        meta.connector,
-                      )}
-                    />
-                  )}
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                return (
+                  <li key={stage.id} className="relative px-4 py-4">
+                    {/* Vertical connector line linking stage nodes */}
+                    {!isLast && (
                       <span
+                        aria-hidden="true"
                         className={cn(
-                          'relative z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border',
-                          meta.circle,
+                          'absolute left-[31px] top-[48px] bottom-[-16px] w-[2px]',
+                          meta.connector,
                         )}
-                      >
-                        {stage.status === 'completed' ? (
-                          <Check size={14} strokeWidth={2.5} />
-                        ) : stage.status === 'failed' ? (
-                          <XCircle size={14} />
-                        ) : stage.status === 'warning' ? (
-                          <AlertTriangle size={14} />
-                        ) : stage.status === 'skipped' ? (
-                          <Minus size={14} />
-                        ) : (
-                          <Icon size={14} />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[11px] text-zinc-400">
-                            0{stage.order}
-                          </span>
-                          <p className="text-[13.5px] font-semibold text-zinc-900">
-                            {stage.label}
-                          </p>
-                          <StageStatusBadge status={stage.status} label={stage.statusLabel} />
+                      />
+                    )}
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <span
+                          className={cn(
+                            'relative z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border',
+                            meta.circle,
+                          )}
+                        >
+                          {stage.status === 'completed' ? (
+                            <Check size={14} strokeWidth={2.5} />
+                          ) : stage.status === 'failed' ? (
+                            <XCircle size={14} />
+                          ) : stage.status === 'warning' ? (
+                            <AlertTriangle size={14} />
+                          ) : stage.status === 'skipped' ? (
+                            <Minus size={14} />
+                          ) : (
+                            <Icon size={14} />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-[13px] font-semibold text-slate-800">
+                              {stage.order}. {stage.label}
+                            </p>
+                            <StageStatusBadge status={stage.status} label={stage.statusLabel} />
+                          </div>
+                          <p className="mt-0.5 text-[11.5px] text-slate-500">{stage.description}</p>
+                          {stage.status === 'failed' && selectedDoc.errorMessage && showErrorDetails && (
+                            <p className="mt-1.5 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700">
+                              {selectedDoc.errorMessage}
+                            </p>
+                          )}
                         </div>
-                        <p className="mt-1 text-[12px] text-zinc-500">{stage.description}</p>
-                        {stage.status === 'failed' && selectedDoc.errorMessage && showErrorDetails && (
-                          <p className="mt-2 rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 font-mono text-[11px] text-red-800">
-                            {selectedDoc.errorMessage}
-                          </p>
+                      </div>
+
+                      {/* Contextual action buttons right beside relevant stages */}
+                      <div className="flex shrink-0 items-center gap-2 pl-11 sm:pl-0">
+                        {stage.id === 'extracted' && stage.status === 'current' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700">
+                            <Loader2 size={12} className="animate-spin" />
+                            In Progress
+                          </span>
+                        )}
+                        {stage.status === 'failed' && selectedDoc.errorMessage && (
+                          <button
+                            type="button"
+                            onClick={() => setShowErrorDetails((prev) => !prev)}
+                            className="inline-flex h-7 items-center rounded-md border border-red-200 bg-white px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                          >
+                            {showErrorDetails ? 'Hide Error' : 'View Error'}
+                          </button>
+                        )}
+                        {stage.id === 'human_verification' &&
+                          (stage.status === 'current' || stage.status === 'warning') && (
+                            <Link
+                              to={`/review?doc=${selectedDoc.id}`}
+                              className="inline-flex h-7 items-center gap-1 rounded-md bg-amber-600 px-2.5 text-[11px] font-semibold text-white hover:bg-amber-700"
+                            >
+                              Go to Human Verification
+                              <ArrowRight size={11} />
+                            </Link>
+                          )}
+                        {stage.id === 'final_verification' && stage.status === 'completed' && (
+                          <>
+                            <Link
+                              to={`/extraction?doc=${selectedDoc.id}`}
+                              className="inline-flex h-7 items-center gap-1 rounded-md bg-ink px-2.5 text-[11px] font-semibold text-white hover:bg-slate-800"
+                            >
+                              View Final Results
+                              <ArrowRight size={11} />
+                            </Link>
+                            <button
+                              type="button"
+                              disabled={exportingFormat !== null}
+                              onClick={() => void handleExport('csv')}
+                              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            >
+                              <Download size={11} />
+                              CSV
+                            </button>
+                            <button
+                              type="button"
+                              disabled={exportingFormat !== null}
+                              onClick={() => void handleExport('xlsx')}
+                              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            >
+                              <FileSpreadsheet size={11} />
+                              Excel
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </Card>
+        </div>
 
-                    <div className="flex shrink-0 items-center gap-2 pl-11 sm:pl-0">
-                      {stage.id === 'extracted' && stage.status === 'current' && (
-                        <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-zinc-700">
-                          <Loader2 size={12} className="animate-spin" />
-                          Running
-                        </span>
-                      )}
-                      {stage.status === 'failed' && selectedDoc.errorMessage && (
-                        <button
-                          type="button"
-                          onClick={() => setShowErrorDetails((prev) => !prev)}
-                          className="inline-flex h-7 items-center rounded-[4px] border border-red-200 bg-white px-2.5 text-[11px] font-medium text-red-700 hover:bg-red-50"
-                        >
-                          {showErrorDetails ? 'Hide error' : 'View error'}
-                        </button>
-                      )}
-                      {stage.id === 'human_verification' &&
-                        (stage.status === 'current' || stage.status === 'warning') && (
-                          <Link
-                            to={`/review?doc=${selectedDoc.id}`}
-                            className="inline-flex h-7 items-center gap-1 rounded-[4px] bg-amber-600 px-2.5 text-[11px] font-medium text-white hover:bg-amber-700"
-                          >
-                            Review document
-                            <ArrowRight size={11} />
-                          </Link>
-                        )}
-                      {stage.id === 'final_verification' && stage.status === 'completed' && (
-                        <>
-                          <Link
-                            to={`/extraction?doc=${selectedDoc.id}`}
-                            className="inline-flex h-7 items-center gap-1 rounded-[4px] bg-zinc-900 px-2.5 text-[11px] font-medium text-white hover:bg-zinc-800"
-                          >
-                            Final results
-                            <ArrowRight size={11} />
-                          </Link>
-                          <button
-                            type="button"
-                            disabled={exportingFormat !== null}
-                            onClick={() => void handleExport('csv')}
-                            className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-surface disabled:opacity-50"
-                          >
-                            <Download size={11} />
-                            CSV
-                          </button>
-                          <button
-                            type="button"
-                            disabled={exportingFormat !== null}
-                            onClick={() => void handleExport('xlsx')}
-                            className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-surface disabled:opacity-50"
-                          >
-                            <FileSpreadsheet size={11} />
-                            Excel
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-
-        {/* Right rail: Next steps + Document switcher */}
-        <aside className="min-w-0 divide-y divide-zinc-200 border-t border-zinc-200 xl:col-span-4 xl:border-l xl:border-t-0">
-          <section className="space-y-3.5 px-5 py-5 sm:px-6">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="section-heading">Recommended next step</h2>
-              <Badge className={nextBadgeClasses[nextStep.tone]}>{nextStep.statusLabel}</Badge>
-            </div>
-            <div>
-              <p className="text-[13px] font-semibold text-zinc-900">{nextStep.headline}</p>
-              <p className="mt-1 text-[12px] leading-relaxed text-zinc-500">{nextStep.description}</p>
+        {/* Preserved original right column */}
+        <div className="space-y-3.5 xl:col-span-4">
+          <Card
+            title="Next steps"
+            subtitle={selectedDoc.name}
+            bodyClassName="space-y-3 p-3.5"
+          >
+            <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-700">Recommended action</span>
+                <Badge className={nextBadgeClasses[nextStep.tone]}>{nextStep.statusLabel}</Badge>
+              </div>
+              <p className="mt-1.5 text-[12px] font-semibold text-slate-900">{nextStep.headline}</p>
+              <p className="mt-0.5 text-[11px] text-slate-600">{nextStep.description}</p>
             </div>
 
             {nextStep.primaryAction.kind === 'retry' && (
@@ -552,14 +555,14 @@ export default function PipelinePage() {
                 className="w-full"
                 leftIcon={actionBusy ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
               >
-                {actionBusy ? 'Retrying…' : 'Retry document'}
+                {actionBusy ? 'Retrying…' : 'Retry Document'}
               </Button>
             )}
 
             {nextStep.primaryAction.to && nextStep.primaryAction.kind !== 'retry' && (
               <Link
                 to={nextStep.primaryAction.to}
-                className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] bg-zinc-900 text-[12px] font-medium text-white transition-colors hover:bg-zinc-800"
+                className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-ink text-[12px] font-semibold text-white hover:bg-slate-800"
               >
                 {nextStep.primaryAction.label}
                 <ArrowRight size={13} />
@@ -590,19 +593,19 @@ export default function PipelinePage() {
             )}
 
             {!nextStep.isReadyForFinal && selectedDoc.status !== 'processing' && selectedDoc.status !== 'failed' && (
-              <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-                <Clock size={11.5} />
+              <p className="flex items-center gap-1.5 text-[10.5px] text-slate-500">
+                <Clock size={11} />
                 Exports unlock once verification is complete.
               </p>
             )}
-          </section>
+          </Card>
 
-          <section>
-            <header className="px-5 py-3.5 sm:px-6">
-              <h2 className="section-heading">All documents</h2>
-              <p className="mt-0.5 text-[11.5px] text-zinc-500">Switch tracked dossier</p>
-            </header>
-            <ul className="divide-y divide-zinc-100 border-t border-zinc-100">
+          <Card
+            title="All Documents"
+            subtitle="Independent status and next action"
+            bodyClassName="p-3.5"
+          >
+            <ul className="space-y-2">
               {documents.slice(0, 8).map((doc) => {
                 const step = deriveDocumentNextStep(doc);
                 const isSelected = doc.id === selectedDoc.id;
@@ -610,31 +613,29 @@ export default function PipelinePage() {
                   <li
                     key={doc.id}
                     className={cn(
-                      'px-5 py-3 text-[12px] transition-colors sm:px-6',
-                      isSelected
-                        ? 'bg-surface shadow-[inset_2px_0_0_#16a34a]'
-                        : 'bg-white hover:bg-surface/60',
+                      'rounded-md border p-2.5 text-[11px] transition',
+                      isSelected ? 'border-slate-300 bg-slate-50' : 'border-slate-200 bg-white',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => setSearchParams({ doc: doc.id }, { replace: true })}
-                        className="min-w-0 truncate text-left font-medium text-zinc-900 hover:underline"
+                        className="min-w-0 truncate text-left font-semibold text-slate-800 hover:text-blue-700"
                         title={doc.name}
                       >
                         {doc.name}
                       </button>
-                      <Badge className={cn('shrink-0 text-[10px]', nextBadgeClasses[step.tone])}>
+                      <Badge className={cn('shrink-0 text-[9.5px]', nextBadgeClasses[step.tone])}>
                         {step.statusLabel}
                       </Badge>
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-zinc-400">{doc.type}</span>
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] text-slate-500">{doc.type}</span>
                       {step.primaryAction.to ? (
                         <Link
                           to={step.primaryAction.to}
-                          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-zinc-700 hover:text-zinc-950 hover:underline"
+                          className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-blue-700 hover:underline"
                         >
                           {step.primaryAction.label}
                           <ArrowRight size={10} />
@@ -643,9 +644,9 @@ export default function PipelinePage() {
                         <button
                           type="button"
                           onClick={() => setSearchParams({ doc: doc.id }, { replace: true })}
-                          className="text-[11px] font-medium text-zinc-700 hover:text-zinc-950 hover:underline"
+                          className="text-[10.5px] font-semibold text-blue-700 hover:underline"
                         >
-                          View progress
+                          View Progress
                         </button>
                       )}
                     </div>
@@ -653,8 +654,8 @@ export default function PipelinePage() {
                 );
               })}
             </ul>
-          </section>
-        </aside>
+          </Card>
+        </div>
       </div>
     </div>
   );

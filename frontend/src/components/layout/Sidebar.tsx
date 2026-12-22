@@ -1,10 +1,9 @@
 import { NavLink, Link } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from 'lucide-react';
 import logoMark from '../../assets/logo.svg';
 import { useApp } from '../../hooks/useApp';
 import { navItems, navSections } from '../../routes/navigation';
 import { cn } from '../../utils/cn';
-import { getInitials } from '../../utils/format';
 
 export function Sidebar({
   open,
@@ -18,13 +17,12 @@ export function Sidebar({
   onClose: () => void;
 }) {
   const { user, pendingReviewCount } = useApp();
-  const initials = getInitials(user?.fullName ?? 'U');
 
   return (
     <>
       <div
         className={cn(
-          'fixed inset-0 z-40 bg-zinc-900/30 transition-opacity lg:hidden',
+          'fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-[1px] transition-opacity lg:hidden',
           open ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
         onClick={onClose}
@@ -32,8 +30,8 @@ export function Sidebar({
       />
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-zinc-200 bg-zinc-50 text-zinc-700 transition-[width,transform] duration-150 lg:translate-x-0',
-          collapsed ? 'w-[228px] lg:w-[64px]' : 'w-[228px]',
+          'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200 bg-white transition-[width,transform] duration-200 lg:translate-x-0',
+          collapsed ? 'w-[236px] lg:w-[72px]' : 'w-[236px]',
           open ? 'translate-x-0 shadow-pop' : '-translate-x-full',
         )}
         aria-label="Primary navigation"
@@ -41,7 +39,7 @@ export function Sidebar({
         {/* Brand header */}
         <div
           className={cn(
-            'flex h-[52px] shrink-0 items-center border-b border-zinc-200/80',
+            'flex h-[64px] shrink-0 items-center border-b border-slate-100',
             collapsed ? 'justify-between px-4 lg:justify-center lg:px-2' : 'justify-between px-4',
           )}
         >
@@ -49,38 +47,41 @@ export function Sidebar({
             to="/"
             onClick={onClose}
             title={collapsed ? 'Eternals — Document Management' : undefined}
-            className="flex min-w-0 items-center gap-2.5 rounded-[4px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400"
+            className="flex min-w-0 items-center gap-2.5"
           >
-            <img src={logoMark} alt="Eternals" className="h-7 w-7 shrink-0" />
+            <img src={logoMark} alt="Eternals" className="h-8 w-8 shrink-0" />
             <span className={cn('min-w-0 leading-none', collapsed && 'lg:hidden')}>
-              <span className="block truncate text-[14.5px] font-semibold tracking-[-0.02em] text-zinc-800">
+              <span className="block truncate text-[16px] font-bold tracking-[-0.03em] text-slate-900">
                 Eternals
               </span>
-              <span className="mt-0.5 block truncate text-[10px] font-normal text-zinc-500">
-                Verification Suite
+              <span className="mt-1 block truncate text-[8.5px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                Document Management
               </span>
             </span>
           </Link>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1.5 text-zinc-500 transition-colors hover:bg-zinc-200/60 hover:text-zinc-800 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 lg:hidden"
+            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden"
             aria-label="Close navigation"
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
         {/* Grouped navigation */}
-        <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-visible px-2.5 py-4">
-          <div className="space-y-5">
-            {navSections.map((section) => {
+        <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-visible px-2.5 py-3">
+          <div className="space-y-4">
+            {navSections.map((section, sectionIdx) => {
               const items = navItems.filter((item) => item.section === section.id);
               return (
-                <div key={section.id}>
+                <div
+                  key={section.id}
+                  className={cn(sectionIdx > 0 && 'border-t border-slate-100 pt-3')}
+                >
                   <p
                     className={cn(
-                      'mb-1.5 px-2.5 text-[10px] font-medium uppercase tracking-[0.09em] text-zinc-400',
+                      'mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400',
                       collapsed && 'lg:sr-only',
                     )}
                   >
@@ -99,32 +100,26 @@ export function Sidebar({
                             aria-label={item.label}
                             className={({ isActive }) =>
                               cn(
-                                'group relative flex h-[34px] items-center rounded-[4px] text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400',
+                                'group relative flex h-[38px] items-center rounded-md text-[12.5px] font-medium transition-colors',
                                 collapsed
                                   ? 'gap-2.5 px-2.5 lg:justify-center lg:gap-0 lg:px-0'
                                   : 'gap-2.5 px-2.5',
                                 isActive
-                                  ? 'bg-zinc-200/75 font-semibold text-zinc-900'
-                                  : 'font-normal text-zinc-600 hover:bg-zinc-200/50 hover:text-zinc-900',
+                                  ? 'bg-ink text-white shadow-sm'
+                                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                               )
                             }
                           >
                             {({ isActive }) => (
                               <>
-                                {isActive && (
-                                  <span
-                                    aria-hidden="true"
-                                    className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-zinc-600"
-                                  />
-                                )}
                                 <Icon
-                                  size={15}
-                                  strokeWidth={isActive ? 2 : 1.65}
+                                  size={16}
+                                  strokeWidth={1.85}
                                   className={cn(
                                     'shrink-0 transition-colors',
                                     isActive
-                                      ? 'text-zinc-800'
-                                      : 'text-zinc-400 group-hover:text-zinc-700',
+                                      ? 'text-white'
+                                      : 'text-slate-500 group-hover:text-slate-800',
                                   )}
                                 />
                                 <span
@@ -138,13 +133,13 @@ export function Sidebar({
                                 {item.badge === 'review' && pendingReviewCount > 0 && (
                                   <span
                                     className={cn(
-                                      'rounded-[3px] font-mono text-[10px] font-medium leading-none tabular-nums',
+                                      'rounded-full text-[10px] font-semibold leading-none tabular-nums',
                                       collapsed
-                                        ? 'px-1.5 py-0.5 lg:absolute lg:right-1 lg:top-1 lg:flex lg:h-3.5 lg:min-w-[14px] lg:items-center lg:justify-center lg:px-1 lg:py-0 lg:text-[9px]'
+                                        ? 'px-1.5 py-0.5 lg:absolute lg:right-1.5 lg:top-1.5 lg:h-4 lg:min-w-[16px] lg:px-1 lg:py-0 lg:flex lg:items-center lg:justify-center lg:text-[9px]'
                                         : 'px-1.5 py-0.5',
                                       isActive
-                                        ? 'border border-zinc-300 bg-white text-zinc-700'
-                                        : 'border border-amber-200/90 bg-amber-50 text-amber-800',
+                                        ? 'bg-white/20 text-white'
+                                        : 'bg-amber-100 text-amber-800',
                                     )}
                                   >
                                     {pendingReviewCount > 99 ? '99+' : pendingReviewCount}
@@ -154,7 +149,7 @@ export function Sidebar({
                                 {collapsed && (
                                   <span
                                     role="tooltip"
-                                    className="pointer-events-none invisible absolute left-[calc(100%+10px)] top-1/2 z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-[4px] border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] font-medium text-zinc-100 shadow-pop opacity-0 transition-opacity lg:block lg:group-hover:visible lg:group-hover:opacity-100 lg:group-focus-visible:visible lg:group-focus-visible:opacity-100"
+                                    className="pointer-events-none invisible absolute left-[calc(100%+10px)] top-1/2 z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-slate-200 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white shadow-md opacity-0 transition-opacity lg:block lg:group-hover:visible lg:group-hover:opacity-100 lg:group-focus-visible:visible lg:group-focus-visible:opacity-100"
                                   >
                                     {item.label}
                                     {item.badge === 'review' && pendingReviewCount > 0
@@ -175,19 +170,19 @@ export function Sidebar({
           </div>
         </nav>
 
-        {/* Collapse toggle (desktop) + Account link */}
-        <div className="shrink-0 space-y-1 border-t border-zinc-200/80 p-2.5">
+        {/* Collapse toggle (desktop) + Account card */}
+        <div className="shrink-0 space-y-2 border-t border-slate-100 p-2.5">
           <button
             type="button"
             onClick={onToggleCollapse}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className={cn(
-              'hidden h-8 w-full items-center rounded-[4px] text-[11.5px] font-normal text-zinc-500 transition-colors hover:bg-zinc-200/50 hover:text-zinc-800 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 lg:flex',
+              'hidden h-8 w-full items-center rounded-md text-[11.5px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 lg:flex',
               collapsed ? 'justify-center px-0' : 'gap-2 px-2.5',
             )}
           >
-            {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+            {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             {!collapsed && <span>Collapse sidebar</span>}
           </button>
 
@@ -196,20 +191,21 @@ export function Sidebar({
             onClick={onClose}
             title={collapsed ? `${user?.fullName ?? 'Account'} · ${user?.role ?? 'Member'}` : undefined}
             className={cn(
-              'flex items-center rounded-[4px] transition-colors hover:bg-zinc-200/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400',
-              collapsed ? 'gap-2.5 px-2 py-2 lg:justify-center lg:gap-0 lg:px-0' : 'gap-2.5 px-2 py-2',
+              'block rounded-lg border border-slate-200 bg-slate-50/80 transition-colors hover:border-slate-300 hover:bg-slate-100/80',
+              collapsed ? 'p-2.5 lg:flex lg:justify-center lg:p-2' : 'p-2.5',
             )}
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-zinc-300/70 bg-zinc-200/70 text-[10.5px] font-semibold text-zinc-700">
-              {initials}
-            </span>
-            <div className={cn('min-w-0 leading-tight', collapsed && 'lg:hidden')}>
-              <p className="truncate text-[12px] font-medium text-zinc-800">
-                {user?.fullName ?? 'Account'}
-              </p>
-              <p className="truncate text-[10.5px] text-zinc-500">
-                {user?.role ?? 'Member'}
-              </p>
+            <div className={cn('flex items-center gap-2.5', collapsed && 'lg:justify-center lg:gap-0')}>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-100 bg-emerald-50 text-emerald-600">
+                <ShieldCheck size={15} />
+              </span>
+              <div className={cn('min-w-0', collapsed && 'lg:hidden')}>
+                <p className="truncate text-[11.5px] font-semibold text-slate-700">
+                  {user?.fullName ?? 'Account'}
+                </p>
+                <p className="truncate text-[10px] text-slate-500">{user?.role ?? 'Member'}</p>
+                <p className="truncate text-[9.5px] text-slate-400">{user?.email ?? ''}</p>
+              </div>
             </div>
           </Link>
         </div>

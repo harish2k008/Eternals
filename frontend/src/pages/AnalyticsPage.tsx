@@ -12,6 +12,7 @@ import {
 import {
   AlertTriangle,
   CalendarDays,
+  CheckCircle2,
   ClipboardCheck,
   Copy,
   FileStack,
@@ -20,7 +21,10 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  ShieldX,
   Timer,
+  TrendingUp,
+  XCircle,
 } from 'lucide-react';
 import { useApp } from '../hooks/useApp';
 import { analyticsService } from '../services/analyticsService';
@@ -32,6 +36,7 @@ import {
   type AnalyticsTrends,
   type DocumentType,
 } from '../types';
+import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
@@ -63,17 +68,20 @@ const STATUS_OPTIONS: Array<{
 
 const clusterTone = {
   red: {
-    bar: 'bg-red-600',
+    card: 'border-red-200 bg-red-50/50',
+    bar: 'bg-red-500',
     badge: 'border-red-200 bg-red-50 text-red-700',
     dot: 'bg-red-500',
   },
   amber: {
+    card: 'border-amber-200 bg-amber-50/50',
     bar: 'bg-amber-500',
-    badge: 'border-amber-200 bg-amber-50 text-amber-800',
+    badge: 'border-amber-200 bg-amber-50 text-amber-700',
     dot: 'bg-amber-500',
   },
   green: {
-    bar: 'bg-emerald-600',
+    card: 'border-slate-200 bg-white',
+    bar: 'bg-emerald-500',
     badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     dot: 'bg-emerald-500',
   },
@@ -203,174 +211,188 @@ export default function AnalyticsPage() {
 
   const metricTiles = [
     {
-      label: 'Total uploaded',
+      label: 'Total Uploaded',
       value: formatNumber(summary.total),
       detail:
         summary.processing > 0
           ? `${formatNumber(summary.processing)} currently processing`
           : 'Matching current filters',
-      dot: 'bg-slate-400',
+      icon: FileStack,
+      tone: 'border-blue-100 bg-blue-50 text-blue-600',
     },
     {
-      label: 'Verified',
+      label: 'Verified Documents',
       value: formatNumber(summary.verified),
       detail: `${formatNumber(processing.completedRuns)} completed job${processing.completedRuns === 1 ? '' : 's'}`,
-      dot: 'bg-emerald-500',
+      icon: CheckCircle2,
+      tone: 'border-emerald-100 bg-emerald-50 text-emerald-600',
     },
     {
-      label: 'Awaiting review',
+      label: 'Awaiting Verification',
       value: formatNumber(summary.pendingReview),
       detail: 'Open in Human Verification',
-      dot: 'bg-amber-500',
+      icon: ClipboardCheck,
+      tone: 'border-amber-100 bg-amber-50 text-amber-600',
     },
     {
-      label: 'Rejected',
+      label: 'Rejected Documents',
       value: formatNumber(summary.rejected),
       detail: `${formatNumber(summary.rejectedReviews)} review rejection${summary.rejectedReviews === 1 ? '' : 's'}`,
-      dot: 'bg-rose-500',
+      icon: ShieldX,
+      tone: 'border-rose-100 bg-rose-50 text-rose-600',
     },
     {
-      label: 'Failed attempts',
+      label: 'Failed Processing',
       value: formatNumber(summary.failedProcessingAttempts),
       detail: `${formatNumber(summary.failed)} failed document${summary.failed === 1 ? '' : 's'}`,
-      dot: 'bg-red-500',
+      icon: XCircle,
+      tone: 'border-red-100 bg-red-50 text-red-600',
     },
     {
-      label: 'Success rate',
+      label: 'Verification Success Rate',
       value: `${summary.successRate.toFixed(1)}%`,
       detail:
         summary.total - summary.processing > 0
           ? `${formatNumber(summary.verified)} of ${formatNumber(summary.total - summary.processing)} finalized`
           : 'No finalized documents yet',
-      dot: 'bg-emerald-600',
+      icon: TrendingUp,
+      tone: 'border-slate-200 bg-slate-50 text-slate-700',
     },
   ];
 
   return (
-    <div className="min-w-0">
-      {/* Page Header Band */}
-      <header className="flex flex-col justify-between gap-4 px-5 pb-4 pt-6 sm:flex-row sm:items-end sm:px-7">
-        <div>
-          <h2 className="page-heading">Analytics</h2>
-          <p className="mt-1 text-[12.5px] text-zinc-500">
-            Verification outcomes, upload throughput, review activity, and duplicate detection from PostgreSQL records.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
+    <div className="space-y-3.5">
+      {/* Filters bar */}
+      <Card bodyClassName="p-3.5">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+          <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label
+                htmlFor="analytics-range"
+                className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-slate-500"
+              >
+                Date range
+              </label>
+              <select
+                id="analytics-range"
+                value={range}
+                onChange={(e) => {
+                  setRange(e.target.value as AnalyticsRange);
+                  setFromDate('');
+                  setToDate('');
+                }}
+                className="select h-9 w-full text-[12px]"
+              >
+                {RANGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="analytics-from"
+                className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-slate-500"
+              >
+                From date
+              </label>
+              <input
+                id="analytics-from"
+                type="date"
+                value={fromDate}
+                max={toDate || undefined}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="input h-9 w-full text-[12px]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="analytics-to"
+                className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-slate-500"
+              >
+                To date
+              </label>
+              <input
+                id="analytics-to"
+                type="date"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={(e) => setToDate(e.target.value)}
+                className="input h-9 w-full text-[12px]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="analytics-type"
+                className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-slate-500"
+              >
+                Document type
+              </label>
+              <select
+                id="analytics-type"
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as DocumentType | '')}
+                className="select h-9 w-full text-[12px]"
+              >
+                <option value="">All types</option>
+                {DOCUMENT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="analytics-status"
+                className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-slate-500"
+              >
+                Verification status
+              </label>
+              <select
+                id="analytics-status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as NonNullable<AnalyticsFilterParams['status']>)
+                }
+                className="select h-9 w-full text-[12px]"
+              >
+                {STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {hasActiveFilters && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={resetFilters}
+                leftIcon={<RotateCcw size={13} />}
+              >
+                Reset
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
-              onClick={resetFilters}
-              leftIcon={<RotateCcw size={13} />}
+              disabled={refreshing}
+              onClick={() => void fetchAnalytics(true)}
+              leftIcon={<RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />}
             >
-              Reset filters
+              {refreshing ? 'Refreshing…' : 'Refresh'}
             </Button>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={refreshing}
-            onClick={() => void fetchAnalytics(true)}
-            leftIcon={<RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />}
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </Button>
-        </div>
-      </header>
-
-      {/* Flush Filter Band */}
-      <div className="border-y border-zinc-200 bg-surface px-5 py-3 sm:px-7">
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          <div>
-            <label htmlFor="analytics-range" className="label">
-              Date range
-            </label>
-            <select
-              id="analytics-range"
-              value={range}
-              onChange={(e) => {
-                setRange(e.target.value as AnalyticsRange);
-                setFromDate('');
-                setToDate('');
-              }}
-              className="select w-full text-[12px]"
-            >
-              {RANGE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="analytics-from" className="label">
-              From date
-            </label>
-            <input
-              id="analytics-from"
-              type="date"
-              value={fromDate}
-              max={toDate || undefined}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="input w-full text-[12px]"
-            />
-          </div>
-          <div>
-            <label htmlFor="analytics-to" className="label">
-              To date
-            </label>
-            <input
-              id="analytics-to"
-              type="date"
-              value={toDate}
-              min={fromDate || undefined}
-              onChange={(e) => setToDate(e.target.value)}
-              className="input w-full text-[12px]"
-            />
-          </div>
-          <div>
-            <label htmlFor="analytics-type" className="label">
-              Document type
-            </label>
-            <select
-              id="analytics-type"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as DocumentType | '')}
-              className="select w-full text-[12px]"
-            >
-              <option value="">All types</option>
-              {DOCUMENT_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="analytics-status" className="label">
-              Verification status
-            </label>
-            <select
-              id="analytics-status"
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as NonNullable<AnalyticsFilterParams['status']>)
-              }
-              className="select w-full text-[12px]"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
-      </div>
+      </Card>
 
       {error && (
-        <div className="mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-800 sm:mx-7">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-700">
           <span className="inline-flex items-center gap-2">
             <AlertTriangle size={14} className="shrink-0" />
             {error}
@@ -382,69 +404,89 @@ export default function AnalyticsPage() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-20 text-[12.5px] text-zinc-500">
-          <Loader2 size={17} className="mr-2 animate-spin text-zinc-700" />
+        <Card bodyClassName="flex items-center justify-center py-16 text-[12.5px] text-slate-500">
+          <Loader2 size={17} className="mr-2 animate-spin text-blue-600" />
           Loading analytics from workspace records…
-        </div>
+        </Card>
       ) : (
         <>
-          {/* Open 6-Metric Hairline Ledger */}
+          {/* Overview metrics */}
           <section
-            className="grid grid-cols-2 divide-x divide-y divide-zinc-200 border-b border-zinc-200 sm:grid-cols-3 xl:grid-cols-6 xl:divide-y-0"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
             aria-label="Analytics overview metrics"
           >
-            {metricTiles.map((tile) => (
-              <article key={tile.label} className="px-5 py-4">
-                <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-zinc-500">
-                  <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', tile.dot)} />
-                  <span className="truncate">{tile.label}</span>
-                </p>
-                <p className="mt-2 font-mono text-[22px] font-semibold leading-none tracking-[-0.025em] tabular-nums text-zinc-950">
-                  {tile.value}
-                </p>
-                <p className="mt-1.5 text-[11px] text-zinc-400">{tile.detail}</p>
-              </article>
-            ))}
+            {metricTiles.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <article
+                  key={tile.label}
+                  className="card flex flex-col justify-between gap-2.5 p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">
+                      {tile.label}
+                    </p>
+                    <span
+                      className={cn(
+                        'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border',
+                        tile.tone,
+                      )}
+                    >
+                      <Icon size={14} />
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-[22px] font-bold leading-none tracking-[-0.02em] tabular-nums text-slate-900">
+                      {tile.value}
+                    </p>
+                    <p className="mt-1.5 text-[10.5px] text-slate-500">{tile.detail}</p>
+                  </div>
+                </article>
+              );
+            })}
           </section>
 
           {summary.total === 0 ? (
-            <EmptyState
-              icon={FileStack}
-              title={hasActiveFilters ? 'No documents match these filters' : 'No analytics data yet'}
-              description={
-                hasActiveFilters
-                  ? 'Adjust or reset your date range, document type, or verification status filters to see records.'
-                  : 'Upload and process documents to generate real-time verification metrics and processing trends.'
-              }
-              action={
-                hasActiveFilters ? (
-                  <Button variant="outline" size="sm" onClick={resetFilters}>
-                    Reset filters
-                  </Button>
-                ) : undefined
-              }
-              className="py-16"
-            />
+            <Card>
+              <EmptyState
+                icon={FileStack}
+                title={hasActiveFilters ? 'No documents match these filters' : 'No analytics data yet'}
+                description={
+                  hasActiveFilters
+                    ? 'Adjust or reset your date range, document type, or verification status filters to see records.'
+                    : 'Upload and process documents to generate real-time verification metrics and processing trends.'
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button variant="outline" size="sm" onClick={resetFilters}>
+                      Reset filters
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </Card>
           ) : (
-            <div className="divide-y divide-zinc-200">
-              {/* Row 1: Uploads over time + Status distribution */}
+            <>
+              {/* Row 1: Uploads over time + Verification status distribution */}
               <section
-                className="grid grid-cols-1 divide-y divide-zinc-200 xl:grid-cols-12 xl:divide-x xl:divide-y-0"
+                className="grid grid-cols-1 gap-3.5 xl:grid-cols-12"
                 aria-label="Upload and status analytics"
               >
-                <div className="min-w-0 px-5 py-6 sm:px-7 xl:col-span-8">
-                  <header className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                      <h3 className="section-heading">Document uploads over time</h3>
-                      <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                        Uploaded volume grouped across the selected period
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
-                      <CalendarDays size={12.5} className="text-zinc-400" />
-                      {formatNumber(summary.total)} docs
-                    </span>
-                  </header>
+                <div className="min-w-0 xl:col-span-8">
+                  <Card
+                    title="Document Uploads Over Time"
+                    subtitle="Uploaded document volume grouped across the selected period"
+                    footer={
+                      <>
+                        <span className="inline-flex items-center gap-1.5">
+                          <CalendarDays size={13} className="text-slate-400" />
+                          {formatNumber(summary.total)} total document
+                          {summary.total === 1 ? '' : 's'} in range
+                        </span>
+                        <span className="font-medium text-slate-400">PostgreSQL records</span>
+                      </>
+                    }
+                  >
                     {hasUploadActivity ? (
                       <div className="h-[240px] w-full">
                         <ResponsiveContainer width="100%" height="100%">
@@ -452,23 +494,23 @@ export default function AnalyticsPage() {
                             data={uploadsOverTime}
                             margin={{ top: 10, right: 6, left: 0, bottom: 0 }}
                           >
-                            <CartesianGrid stroke="#f1f5f9" vertical={false} />
+                            <CartesianGrid stroke="#eef2f6" strokeDasharray="3 3" vertical={false} />
                             <XAxis
                               dataKey="period"
                               axisLine={false}
                               tickLine={false}
-                              tick={{ fontSize: 10.5, fill: '#64748b' }}
+                              tick={{ fontSize: 10.5, fill: '#94a3b8' }}
                               dy={4}
                             />
                             <YAxis
                               axisLine={false}
                               tickLine={false}
-                              tick={{ fontSize: 10.5, fill: '#64748b' }}
-                              width={32}
+                              tick={{ fontSize: 10.5, fill: '#94a3b8' }}
+                              width={34}
                               allowDecimals={false}
                             />
                             <Tooltip
-                              cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
+                              cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
                               content={
                                 <ChartTooltip
                                   valueFormatter={(value) => `${Number(value)} docs`}
@@ -479,116 +521,127 @@ export default function AnalyticsPage() {
                               verticalAlign="top"
                               align="right"
                               height={24}
-                              iconType="square"
-                              iconSize={8}
+                              iconType="circle"
+                              iconSize={7}
                               wrapperStyle={{ fontSize: 10.5, color: '#64748b', top: -6 }}
                             />
                             <Bar
                               dataKey="verified"
                               stackId="uploads"
                               name="Verified"
-                              fill="#059669"
-                              maxBarSize={26}
+                              fill="#10b981"
+                              maxBarSize={28}
                               isAnimationActive={false}
                             />
                             <Bar
                               dataKey="pendingReview"
                               stackId="uploads"
                               name="Awaiting review"
-                              fill="#d97706"
-                              maxBarSize={26}
+                              fill="#f59e0b"
+                              maxBarSize={28}
                               isAnimationActive={false}
                             />
                             <Bar
                               dataKey="rejected"
                               stackId="uploads"
                               name="Rejected"
-                              fill="#be123c"
-                              maxBarSize={26}
+                              fill="#e11d48"
+                              maxBarSize={28}
                               isAnimationActive={false}
                             />
                             <Bar
                               dataKey="failed"
                               stackId="uploads"
                               name="Failed"
-                              fill="#dc2626"
-                              radius={[2, 2, 0, 0]}
-                              maxBarSize={26}
+                              fill="#ef4444"
+                              radius={[4, 4, 0, 0]}
+                              maxBarSize={28}
                               isAnimationActive={false}
                             />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
-                  ) : (
-                      <div className="flex h-[240px] items-center justify-center text-[12px] text-zinc-500">
+                    ) : (
+                      <div className="flex h-[240px] items-center justify-center text-[12px] text-slate-500">
                         No uploads recorded in the displayed buckets.
                       </div>
                     )}
+                  </Card>
                 </div>
 
-                <div className="min-w-0 px-5 py-6 sm:px-6 xl:col-span-4">
-                  <header className="mb-4 flex items-baseline justify-between gap-2">
-                    <div>
-                      <h3 className="section-heading">Status distribution</h3>
-                      <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                        Exclusive status breakdown
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700">
-                      <ShieldCheck size={12.5} />
-                      {summary.successRate.toFixed(1)}%
-                    </span>
-                  </header>
-                  {statusDistribution.length > 0 ? (
-                    <DocumentTypeChart data={statusDistribution} />
-                  ) : (
-                    <div className="flex h-[224px] items-center justify-center text-[12px] text-zinc-500">
-                      No documents yet.
-                    </div>
-                  )}
+                <div className="min-w-0 xl:col-span-4">
+                  <Card
+                    title="Verification Status Distribution"
+                    subtitle="Exclusive status breakdown (no duplicate counting)"
+                    footer={
+                      <>
+                        <span className="inline-flex items-center gap-1.5">
+                          <ShieldCheck size={13} className="text-emerald-500" />
+                          {summary.successRate.toFixed(1)}% verified rate
+                        </span>
+                        <span className="font-medium text-slate-400">
+                          {formatNumber(summary.total)} total
+                        </span>
+                      </>
+                    }
+                  >
+                    {statusDistribution.length > 0 ? (
+                      <DocumentTypeChart data={statusDistribution} />
+                    ) : (
+                      <div className="flex h-[224px] items-center justify-center text-[12px] text-slate-500">
+                        No documents yet.
+                      </div>
+                    )}
+                  </Card>
                 </div>
               </section>
 
               {/* Row 2: Document-type distribution + Human verification trends */}
               <section
-                className="grid grid-cols-1 divide-y divide-zinc-200 xl:grid-cols-12 xl:divide-x xl:divide-y-0"
+                className="grid grid-cols-1 gap-3.5 xl:grid-cols-12"
                 aria-label="Document type and review trends"
               >
-                <div className="min-w-0 px-5 py-6 sm:px-7 xl:col-span-4">
-                  <header className="mb-4 flex items-baseline justify-between gap-2">
-                    <div>
-                      <h3 className="section-heading">Document types</h3>
-                      <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                        {topType ? `${topType.name} leads (${topType.value})` : 'Classification mix'}
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-400">
-                      <Layers size={12} />
-                      {typeDistribution.length}
-                    </span>
-                  </header>
-                  {typeDistribution.length > 0 ? (
-                    <DocumentTypeChart data={typeDistribution} />
-                  ) : (
-                    <div className="flex h-[224px] items-center justify-center text-[12px] text-zinc-500">
-                      No categorized documents yet.
-                    </div>
-                  )}
+                <div className="min-w-0 xl:col-span-4">
+                  <Card
+                    title="Document-Type Distribution"
+                    subtitle="Classification mix across filtered documents"
+                    footer={
+                      <>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Layers size={13} className="text-slate-400" />
+                          {topType ? `${topType.name} leads (${topType.value})` : 'No documents'}
+                        </span>
+                        <span className="font-medium text-slate-400">
+                          {typeDistribution.length} categor{typeDistribution.length === 1 ? 'y' : 'ies'}
+                        </span>
+                      </>
+                    }
+                  >
+                    {typeDistribution.length > 0 ? (
+                      <DocumentTypeChart data={typeDistribution} />
+                    ) : (
+                      <div className="flex h-[224px] items-center justify-center text-[12px] text-slate-500">
+                        No categorized documents yet.
+                      </div>
+                    )}
+                  </Card>
                 </div>
 
-                <div className="min-w-0 px-5 py-6 sm:px-6 xl:col-span-8">
-                  <header className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                      <h3 className="section-heading">Human verification trends</h3>
-                      <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                        Document-level decisions recorded in review history
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
-                      <ClipboardCheck size={12.5} className="text-zinc-400" />
-                      {formatNumber(summary.acceptedReviews)} accepted · {formatNumber(summary.rejectedReviews)} rejected
-                    </span>
-                  </header>
+                <div className="min-w-0 xl:col-span-8">
+                  <Card
+                    title="Human Verification Trends"
+                    subtitle="Document-level reviewer decisions recorded in review history"
+                    footer={
+                      <>
+                        <span className="inline-flex items-center gap-1.5">
+                          <ClipboardCheck size={13} className="text-slate-400" />
+                          {formatNumber(summary.acceptedReviews)} accepted ·{' '}
+                          {formatNumber(summary.rejectedReviews)} rejected
+                        </span>
+                        <span className="font-medium text-slate-400">Review records</span>
+                      </>
+                    }
+                  >
                     {hasReviewActivity ? (
                       <div className="h-[224px] w-full">
                         <ResponsiveContainer width="100%" height="100%">
@@ -596,23 +649,23 @@ export default function AnalyticsPage() {
                             data={reviewTrends}
                             margin={{ top: 10, right: 6, left: 0, bottom: 0 }}
                           >
-                            <CartesianGrid stroke="#f1f5f9" vertical={false} />
+                            <CartesianGrid stroke="#eef2f6" strokeDasharray="3 3" vertical={false} />
                             <XAxis
                               dataKey="period"
                               axisLine={false}
                               tickLine={false}
-                              tick={{ fontSize: 10.5, fill: '#64748b' }}
+                              tick={{ fontSize: 10.5, fill: '#94a3b8' }}
                               dy={4}
                             />
                             <YAxis
                               axisLine={false}
                               tickLine={false}
-                              tick={{ fontSize: 10.5, fill: '#64748b' }}
-                              width={32}
+                              tick={{ fontSize: 10.5, fill: '#94a3b8' }}
+                              width={34}
                               allowDecimals={false}
                             />
                             <Tooltip
-                              cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
+                              cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
                               content={
                                 <ChartTooltip
                                   valueFormatter={(value) => `${Number(value)} decisions`}
@@ -623,23 +676,23 @@ export default function AnalyticsPage() {
                               verticalAlign="top"
                               align="right"
                               height={24}
-                              iconType="square"
-                              iconSize={8}
+                              iconType="circle"
+                              iconSize={7}
                               wrapperStyle={{ fontSize: 10.5, color: '#64748b', top: -6 }}
                             />
                             <Bar
                               dataKey="accepted"
                               name="Accepted"
-                              fill="#059669"
-                              radius={[2, 2, 0, 0]}
+                              fill="#10b981"
+                              radius={[4, 4, 0, 0]}
                               maxBarSize={22}
                               isAnimationActive={false}
                             />
                             <Bar
                               dataKey="rejected"
                               name="Rejected"
-                              fill="#be123c"
-                              radius={[2, 2, 0, 0]}
+                              fill="#e11d48"
+                              radius={[4, 4, 0, 0]}
                               maxBarSize={22}
                               isAnimationActive={false}
                             />
@@ -647,32 +700,42 @@ export default function AnalyticsPage() {
                         </ResponsiveContainer>
                       </div>
                     ) : (
-                      <div className="flex h-[224px] items-center justify-center text-[12px] text-zinc-500">
+                      <div className="flex h-[224px] items-center justify-center text-[12px] text-slate-500">
                         No human verification decisions recorded in this period yet.
                       </div>
                     )}
+                  </Card>
                 </div>
               </section>
 
-              {/* Row 3: Processing success/failure trends + Average duration */}
+              {/* Row 3: Processing success/failure trends + Average processing duration */}
               <section
-                className="grid grid-cols-1 divide-y divide-zinc-200 xl:grid-cols-12 xl:divide-x xl:divide-y-0"
+                className="grid grid-cols-1 gap-3.5 xl:grid-cols-12"
                 aria-label="Processing outcome and duration analytics"
               >
-                <div className="min-w-0 px-5 py-6 sm:px-7 xl:col-span-7">
-                  <header className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                      <h3 className="section-heading">Processing outcomes</h3>
-                      <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                        Completed vs. failed pipeline runs
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
-                      <Timer size={12.5} className="text-zinc-400" />
-                      avg {processing.avgDurationMs > 0 ? formatDuration(processing.avgDurationMs) : '—'}
-                      {processing.medianDurationMs > 0 ? ` · med ${formatDuration(processing.medianDurationMs)}` : ''}
-                    </span>
-                  </header>
+                <div className="min-w-0 xl:col-span-7">
+                  <Card
+                    title="Processing Success &amp; Failure Trends"
+                    subtitle="Actual pipeline job outcomes (completed vs. failed runs)"
+                    footer={
+                      <>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Timer size={13} className="text-slate-400" />
+                          Avg. duration:{' '}
+                          {processing.avgDurationMs > 0
+                            ? formatDuration(processing.avgDurationMs)
+                            : '—'}
+                          {processing.medianDurationMs > 0
+                            ? ` · Median ${formatDuration(processing.medianDurationMs)}`
+                            : ''}
+                        </span>
+                        <span className="font-medium text-slate-400">
+                          {formatNumber(processing.completedRuns)} succeeded ·{' '}
+                          {formatNumber(processing.failedRuns)} failed
+                        </span>
+                      </>
+                    }
+                  >
                     {hasProcessingActivity ? (
                       <div className="h-[256px] w-full">
                         <ResponsiveContainer width="100%" height="100%">
@@ -680,23 +743,23 @@ export default function AnalyticsPage() {
                             data={processingTrends}
                             margin={{ top: 10, right: 6, left: 0, bottom: 0 }}
                           >
-                            <CartesianGrid stroke="#f1f5f9" vertical={false} />
+                            <CartesianGrid stroke="#eef2f6" strokeDasharray="3 3" vertical={false} />
                             <XAxis
                               dataKey="period"
                               axisLine={false}
                               tickLine={false}
-                              tick={{ fontSize: 10.5, fill: '#64748b' }}
+                              tick={{ fontSize: 10.5, fill: '#94a3b8' }}
                               dy={4}
                             />
                             <YAxis
                               axisLine={false}
                               tickLine={false}
-                              tick={{ fontSize: 10.5, fill: '#64748b' }}
-                              width={32}
+                              tick={{ fontSize: 10.5, fill: '#94a3b8' }}
+                              width={34}
                               allowDecimals={false}
                             />
                             <Tooltip
-                              cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
+                              cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
                               content={
                                 <ChartTooltip
                                   valueFormatter={(value) => `${Number(value)} runs`}
@@ -707,23 +770,23 @@ export default function AnalyticsPage() {
                               verticalAlign="top"
                               align="right"
                               height={24}
-                              iconType="square"
-                              iconSize={8}
+                              iconType="circle"
+                              iconSize={7}
                               wrapperStyle={{ fontSize: 10.5, color: '#64748b', top: -6 }}
                             />
                             <Bar
                               dataKey="succeeded"
                               name="Completed runs"
-                              fill="#334155"
-                              radius={[2, 2, 0, 0]}
+                              fill="#1f2937"
+                              radius={[4, 4, 0, 0]}
                               maxBarSize={22}
                               isAnimationActive={false}
                             />
                             <Bar
                               dataKey="failed"
                               name="Failed runs"
-                              fill="#dc2626"
-                              radius={[2, 2, 0, 0]}
+                              fill="#ef4444"
+                              radius={[4, 4, 0, 0]}
                               maxBarSize={22}
                               isAnimationActive={false}
                             />
@@ -731,88 +794,83 @@ export default function AnalyticsPage() {
                         </ResponsiveContainer>
                       </div>
                     ) : (
-                      <div className="flex h-[256px] items-center justify-center text-[12px] text-zinc-500">
+                      <div className="flex h-[256px] items-center justify-center text-[12px] text-slate-500">
                         No completed or failed processing runs in this period.
                       </div>
                     )}
+                  </Card>
                 </div>
 
-                <div className="min-w-0 px-5 py-6 sm:px-6 xl:col-span-5">
-                  <header className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                      <h3 className="section-heading">Processing duration by type</h3>
-                      <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                        End-to-end execution time per completed job
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-400">
-                      <Copy size={12} />
-                      {formatNumber(duplicateSignals)} dup ({duplicates.rate.toFixed(1)}%)
-                    </span>
-                  </header>
-                  {durationByType.length > 0 ? (
-                    <ProcessingDurationChart data={durationByType} />
-                  ) : (
-                    <div className="flex h-[256px] items-center justify-center text-[12px] text-zinc-500">
-                      No completed processing runs yet.
-                    </div>
-                  )}
+                <div className="min-w-0 xl:col-span-5">
+                  <Card
+                    title="Average Processing Duration by Type"
+                    subtitle="End-to-end execution time from completed pipeline jobs"
+                    footer={
+                      <span className="inline-flex items-center gap-1.5">
+                        <Copy size={13} className="text-slate-400" />
+                        {formatNumber(duplicateSignals)} duplicate signal
+                        {duplicateSignals === 1 ? '' : 's'} ({duplicates.rate.toFixed(1)}% rate) ·{' '}
+                        {formatNumber(processing.exportsGenerated)} export
+                        {processing.exportsGenerated === 1 ? '' : 's'}
+                      </span>
+                    }
+                  >
+                    {durationByType.length > 0 ? (
+                      <ProcessingDurationChart data={durationByType} />
+                    ) : (
+                      <div className="flex h-[256px] items-center justify-center text-[12px] text-slate-500">
+                        No completed processing runs yet.
+                      </div>
+                    )}
+                  </Card>
                 </div>
               </section>
 
               {/* Duplicate detection signals */}
-              <section className="min-w-0">
-                <header className="px-5 pb-3 pt-6 sm:px-7">
-                  <h3 className="section-heading">Duplicate detection signals</h3>
-                  <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                    Exact SHA-256 and near-text duplicates recorded during pipeline runs
-                  </p>
-                </header>
+              <Card
+                title="Duplicate Detection Signals"
+                subtitle="Exact SHA-256 and near-text duplicates recorded during pipeline runs"
+              >
                 {duplicates.clusters.length > 0 ? (
-                  <div className="overflow-x-auto border-t border-zinc-200/80">
-                    <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
-                      <thead>
-                        <tr className="border-b border-zinc-200/80 bg-surface text-[11px] font-medium text-zinc-500">
-                          <th className="py-2 pl-5 pr-4 sm:pl-7">Document</th>
-                          <th className="px-4 py-2">Matched against</th>
-                          <th className="px-4 py-2">Similarity</th>
-                          <th className="py-2 pl-4 pr-5 sm:pr-7">Verdict</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-zinc-100">
-                        {duplicates.clusters.map((cluster, idx) => {
-                          const tone = clusterTone[cluster.tone] ?? clusterTone.amber;
-                          return (
-                            <tr key={`${cluster.name}-${idx}`} className="hover:bg-surface/60">
-                              <td className="py-2.5 pl-5 pr-4 font-medium text-zinc-900 sm:pl-7">{cluster.name}</td>
-                              <td className="px-4 py-2.5 text-zinc-500">{cluster.match}</td>
-                              <td className="px-4 py-2.5">
-                                <div className="flex items-center gap-2.5">
-                                  <div className="h-[5px] w-24 overflow-hidden rounded-[2px] bg-zinc-100">
-                                    <div
-                                      className={cn('h-full rounded-[2px]', tone.bar)}
-                                      style={{ width: `${Math.min(100, cluster.similarity)}%` }}
-                                    />
-                                  </div>
-                                  <Badge className={tone.badge} dotClassName={tone.dot}>
-                                    {cluster.similarity}%
-                                  </Badge>
-                                </div>
-                              </td>
-                              <td className="py-2.5 pl-4 pr-5 text-zinc-600 sm:pr-7">{cluster.verdict}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+                    {duplicates.clusters.map((cluster, idx) => {
+                      const tone = clusterTone[cluster.tone] ?? clusterTone.amber;
+                      return (
+                        <div
+                          key={`${cluster.name}-${idx}`}
+                          className={cn('rounded-lg border p-3', tone.card)}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-[12px] font-semibold text-slate-800">
+                                {cluster.name}
+                              </p>
+                              <p className="mt-0.5 truncate text-[10.5px] text-slate-500">
+                                {cluster.match}
+                              </p>
+                            </div>
+                            <Badge className={tone.badge} dotClassName={tone.dot}>
+                              {cluster.similarity}%
+                            </Badge>
+                          </div>
+                          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/80">
+                            <div
+                              className={cn('h-full rounded-full', tone.bar)}
+                              style={{ width: `${Math.min(100, cluster.similarity)}%` }}
+                            />
+                          </div>
+                          <p className="mt-2 text-[10.5px] text-slate-600">{cluster.verdict}</p>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
-                  <p className="border-t border-zinc-100 py-8 text-center text-[12px] text-zinc-500">
+                  <p className="py-6 text-center text-[12px] text-slate-500">
                     No duplicate documents detected in the selected range.
                   </p>
                 )}
-              </section>
-            </div>
+              </Card>
+            </>
           )}
         </>
       )}

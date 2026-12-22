@@ -48,7 +48,7 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
-          className="inline-flex h-7 w-7 items-center justify-center rounded border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           aria-label="Previous page"
         >
           <ChevronLeft size={15} />
@@ -68,9 +68,9 @@ export function Pagination({
               onClick={() => onPageChange(item)}
               aria-current={item === safePage ? 'page' : undefined}
               className={cn(
-                'inline-flex h-7 min-w-7 items-center justify-center rounded px-2 text-[12px] font-medium transition-colors',
+                'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-semibold transition',
                 item === safePage
-                  ? 'bg-ink text-white'
+                  ? 'bg-ink text-white shadow-sm'
                   : 'border border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50',
               )}
             >
@@ -82,7 +82,7 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= pageCount}
-          className="inline-flex h-7 w-7 items-center justify-center rounded border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           aria-label="Next page"
         >
           <ChevronRight size={15} />

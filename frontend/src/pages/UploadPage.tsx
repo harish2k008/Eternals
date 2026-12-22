@@ -15,6 +15,7 @@ import {
 import { useApp } from '../hooks/useApp';
 import { documentsService } from '../services/documentsService';
 import { ApiError } from '../services/http';
+import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { DocumentTypeIcon } from '../components/common/DocumentTypeIcon';
@@ -239,29 +240,26 @@ export default function UploadPage() {
   const lastUploadedId = [...queue].reverse().find((item) => item.documentId)?.documentId;
 
   return (
-    <div className="min-w-0">
-      <header className="border-b border-zinc-200 px-5 pb-5 pt-6 sm:px-7">
-        <h2 className="page-heading">Upload documents</h2>
-        <p className="mt-1 text-[12.5px] text-zinc-500">
-          Add PDF or image files for automated classification, extraction, duplicate detection, and verification.
-        </p>
-      </header>
-
-      <div className="grid grid-cols-1 xl:grid-cols-12">
-        <div className="min-w-0 space-y-5 px-5 py-6 sm:px-7 xl:col-span-7">
+    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
+      <div className="min-w-0 space-y-3.5 xl:col-span-7">
+        <Card
+          title="Upload documents"
+          subtitle="Files are securely saved and prepared for information extraction and validation"
+          bodyClassName="px-4 pb-4 pt-3"
+        >
           <UploadDropzone onFiles={addFiles} disabled={uploading} />
 
           {rejections.length > 0 && (
-            <div className="rounded-[4px] border border-red-200 bg-red-50/70 p-3.5">
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50/70 p-3">
               <div className="flex items-start justify-between gap-3">
-                <p className="flex items-center gap-1.5 text-[12px] font-semibold text-red-800">
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold text-red-700">
                   <AlertCircle size={14} />
                   {rejections.length} file{rejections.length === 1 ? '' : 's'} could not be uploaded
                 </p>
                 <button
                   type="button"
                   onClick={() => setRejections([])}
-                  className="rounded p-0.5 text-red-400 transition-colors hover:bg-red-100 hover:text-red-700"
+                  className="rounded p-0.5 text-red-400 transition hover:bg-red-100 hover:text-red-600"
                   aria-label="Dismiss validation errors"
                 >
                   <X size={13} />
@@ -269,52 +267,57 @@ export default function UploadPage() {
               </div>
               <ul className="mt-2 space-y-1.5">
                 {rejections.map((item) => (
-                  <li key={item.id} className="flex flex-col gap-0.5 text-[11.5px] sm:flex-row sm:gap-1.5">
-                    <span className="truncate font-semibold text-red-900">{item.name}</span>
-                    <span className="text-red-700">— {item.reason}</span>
+                  <li key={item.id} className="flex flex-col gap-0.5 text-[11px] sm:flex-row sm:gap-1.5">
+                    <span className="truncate font-semibold text-red-800">{item.name}</span>
+                    <span className="text-red-600">— {item.reason}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          <div className="grid grid-cols-1 divide-y divide-zinc-200 border-y border-zinc-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <div className="flex items-center gap-2.5 py-3 sm:pr-4">
-              <Files size={14} className="shrink-0 text-zinc-500" />
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="flex items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-blue-100 bg-blue-50 text-blue-600">
+                <Files size={14} />
+              </span>
               <div>
-                <p className="text-[11.5px] font-medium text-zinc-900">PDF, DOCX, JPG, PNG</p>
-                <p className="text-[10.5px] text-zinc-500">Magic-byte verified</p>
+                <p className="text-[11px] font-semibold text-slate-700">PDF, DOCX, JPG, PNG</p>
+                <p className="text-[10px] text-slate-500">Magic-byte verified</p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5 py-3 sm:px-4">
-              <HardDrive size={14} className="shrink-0 text-zinc-500" />
+            <div className="flex items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-100 bg-emerald-50 text-emerald-600">
+                <HardDrive size={14} />
+              </span>
               <div>
-                <p className="text-[11.5px] font-medium text-zinc-900">Up to {MAX_UPLOAD_SIZE_MB} MB</p>
-                <p className="text-[10.5px] text-zinc-500">Per uploaded file</p>
+                <p className="text-[11px] font-semibold text-slate-700">Up to {MAX_UPLOAD_SIZE_MB} MB</p>
+                <p className="text-[10px] text-slate-500">Per uploaded file</p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5 py-3 sm:pl-4">
-              <ShieldCheck size={14} className="shrink-0 text-zinc-500" />
+            <div className="flex items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-violet-100 bg-violet-50 text-violet-600">
+                <ShieldCheck size={14} />
+              </span>
               <div>
-                <p className="text-[11.5px] font-medium text-zinc-900">Auto-categorization</p>
-                <p className="text-[10.5px] text-zinc-500">Detects document type</p>
+                <p className="text-[11px] font-semibold text-slate-700">Auto-categorization</p>
+                <p className="text-[10px] text-slate-500">Detects document type automatically</p>
               </div>
             </div>
           </div>
-        </div>
+        </Card>
+      </div>
 
-        <aside className="min-w-0 border-t border-zinc-200 xl:col-span-5 xl:border-l xl:border-t-0">
-          <header className="flex items-baseline justify-between gap-2 border-b border-zinc-200 px-5 py-4 sm:px-6">
-            <div>
-              <h3 className="section-heading">Upload queue</h3>
-              <p className="mt-0.5 text-[11.5px] text-zinc-500">
-                {queue.length > 0
-                  ? `${queue.length} file${queue.length === 1 ? '' : 's'} · ${formatBytes(totalSize)} · ${doneCount} uploaded`
-                  : 'No files selected yet'}
-              </p>
-            </div>
-          </header>
-
+      <div className="min-w-0 space-y-3.5 xl:col-span-5">
+        <Card
+          title="Upload queue"
+          subtitle={
+            queue.length > 0
+              ? `${queue.length} file${queue.length === 1 ? '' : 's'} · ${formatBytes(totalSize)} · ${doneCount} uploaded`
+              : 'No files selected yet'
+          }
+          bodyClassName="px-4 pb-4 pt-3"
+        >
           {queue.length === 0 ? (
             <EmptyState
               icon={UploadCloud}
@@ -322,41 +325,45 @@ export default function UploadPage() {
               description="Drop invoices, certificates, receipts, contracts, or other supported files to upload and process them."
             />
           ) : (
-            <div className="flex flex-col">
-              <ul className="max-h-[420px] divide-y divide-zinc-100 overflow-y-auto">
+            <div className="space-y-2.5">
+              <ul className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
                 {queue.map((item) => (
                   <li
                     key={item.id}
                     className={cn(
-                      'px-5 py-3 sm:px-6',
-                      item.status === 'done' && 'bg-emerald-50/35',
-                      item.status === 'duplicate' && 'bg-amber-50/40',
-                      item.status === 'failed' && 'bg-red-50/35',
+                      'rounded-lg border p-2.5',
+                      item.status === 'done'
+                        ? 'border-emerald-200 bg-emerald-50/40'
+                        : item.status === 'duplicate'
+                          ? 'border-amber-200 bg-amber-50/50'
+                          : item.status === 'failed'
+                            ? 'border-red-200 bg-red-50/40'
+                            : 'border-slate-200 bg-white',
                     )}
                   >
                     <div className="flex items-start gap-2.5">
                       <DocumentTypeIcon type="Other" size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-medium text-zinc-900">{item.name}</p>
-                        <p className="font-mono text-[10.5px] text-zinc-500">
+                        <p className="truncate text-[12px] font-semibold text-slate-800">{item.name}</p>
+                        <p className="text-[10.5px] text-slate-500">
                           {item.extension} · {formatBytes(item.size)}
                         </p>
                         {item.duplicateOf && (
-                          <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-800">
+                          <p className="mt-1 flex items-center gap-1 text-[10.5px] text-amber-700">
                             <AlertTriangle size={11} />
                             Exact duplicate of {item.duplicateOf} (still queued for review)
                           </p>
                         )}
                         {item.status === 'duplicate' && (
                           <div className="mt-1 space-y-1">
-                            <p className="flex items-center gap-1 text-[11px] font-medium text-amber-800">
+                            <p className="flex items-center gap-1 text-[10.5px] font-medium text-amber-800">
                               <AlertTriangle size={11} className="shrink-0" />
                               {item.error ?? 'Duplicate image detected. This image has already been uploaded.'}
                             </p>
                             {item.existingDocumentId && (
                               <Link
                                 to={`/documents?doc=${item.existingDocumentId}`}
-                                className="inline-block text-[11px] font-medium text-zinc-900 underline"
+                                className="inline-block text-[11px] font-semibold text-blue-700 hover:underline"
                               >
                                 View existing{item.existingDocumentName ? ` (${item.existingDocumentName})` : ''} →
                               </Link>
@@ -364,14 +371,14 @@ export default function UploadPage() {
                           </div>
                         )}
                         {item.status !== 'duplicate' && item.error && (
-                          <p className="mt-1 text-[11px] text-red-700">{item.error}</p>
+                          <p className="mt-1 text-[10.5px] text-red-700">{item.error}</p>
                         )}
                         {item.status === 'done' && item.documentId && (
-                          <div className="mt-1.5 flex items-center gap-3 text-[11px] font-medium">
-                            <Link to={`/pipeline?doc=${item.documentId}`} className="text-zinc-900 underline">
-                              View progress →
+                          <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold">
+                            <Link to={`/pipeline?doc=${item.documentId}`} className="text-blue-700 hover:underline">
+                              View document progress →
                             </Link>
-                            <Link to={`/extraction?doc=${item.documentId}`} className="text-zinc-500 hover:text-zinc-900 hover:underline">
+                            <Link to={`/extraction?doc=${item.documentId}`} className="text-slate-600 hover:underline">
                               Final Verification
                             </Link>
                           </div>
@@ -379,7 +386,7 @@ export default function UploadPage() {
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {item.status === 'uploading' && (
-                          <Loader2 size={14} className="animate-spin text-zinc-700" />
+                          <Loader2 size={14} className="animate-spin text-blue-600" />
                         )}
                         {item.status === 'done' && (
                           <CheckCircle2 size={15} className="text-emerald-600" />
@@ -394,7 +401,7 @@ export default function UploadPage() {
                           <button
                             type="button"
                             onClick={() => removeItem(item.id)}
-                            className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                             aria-label={`Remove ${item.name}`}
                           >
                             <X size={13} />
@@ -406,7 +413,7 @@ export default function UploadPage() {
                 ))}
               </ul>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 bg-surface px-5 py-3 sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                 <Button
                   variant="primary"
                   size="sm"
@@ -421,16 +428,16 @@ export default function UploadPage() {
                 {lastUploadedId && (
                   <Link
                     to={`/pipeline?doc=${lastUploadedId}`}
-                    className="inline-flex items-center gap-1 text-[11.5px] font-medium text-zinc-700 hover:text-zinc-950 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-blue-700 hover:underline"
                   >
-                    View progress
+                    View document progress
                     <ArrowRight size={13} />
                   </Link>
                 )}
               </div>
             </div>
           )}
-        </aside>
+        </Card>
       </div>
     </div>
   );
