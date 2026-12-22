@@ -1,89 +1,66 @@
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Copy,
-  ScanText,
-  ShieldCheck,
-  UploadCloud,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { ActivityEvent, ActivityKind } from '../../types';
 import { formatRelativeTime } from '../../utils/format';
-import { activityKindTone } from '../../utils/status';
-import { Card } from '../common/Card';
 
-const activityIcons: Record<ActivityKind, typeof UploadCloud> = {
-  upload: UploadCloud,
-  classification: CheckCircle2,
-  ocr: ScanText,
-  extraction: CheckCircle2,
-  duplicate: Copy,
-  validation: ShieldCheck,
-  review: ShieldCheck,
+const dotByKind: Record<ActivityKind, string> = {
+  upload: 'bg-zinc-400',
+  classification: 'bg-zinc-600',
+  ocr: 'bg-zinc-500',
+  extraction: 'bg-zinc-700',
+  duplicate: 'bg-amber-500',
+  validation: 'bg-emerald-600',
+  review: 'bg-amber-600',
 };
 
 export function ProcessingActivity({ activities }: { activities: ActivityEvent[] }) {
-  const visible = activities.slice(0, 6);
+  const visible = activities.slice(0, 7);
 
   return (
-    <Card
-      title="Processing Activity"
-      subtitle="Recent processing events"
-      actions={
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          Live
-        </span>
-      }
-      bodyClassName="px-4 pb-2 pt-2"
-      footer={
+    <section className="px-5 py-5 sm:px-6">
+      <header className="flex items-end justify-between gap-2 pb-3.5">
+        <div>
+          <h2 className="section-heading">Audit feed</h2>
+          <p className="mt-0.5 text-[11.5px] text-zinc-500">Latest workspace events</p>
+        </div>
         <Link
           to="/pipeline"
-          className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-800"
+          className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-zinc-600 hover:text-zinc-950"
         >
-          View processing pipeline
-          <ArrowRight size={12} />
+          Pipeline
+          <ArrowRight size={11} />
         </Link>
-      }
-    >
+      </header>
+
       {visible.length === 0 ? (
-        <div className="py-10 text-center">
-          <p className="text-[12.5px] font-semibold text-slate-700">No activity yet</p>
-          <p className="mt-1 text-[11.5px] text-slate-500">
-            Processing events will appear here after you upload a document.
-          </p>
-        </div>
+        <p className="border-t border-zinc-100 py-8 text-center text-[12px] text-zinc-500">
+          Updates appear here once documents are uploaded.
+        </p>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ol className="relative space-y-4 border-l border-zinc-200 pl-4">
           {visible.map((event) => {
-            const Icon = activityIcons[event.kind] ?? CheckCircle2;
-            const tone = activityKindTone[event.kind] ?? activityKindTone.validation;
+            const dot = dotByKind[event.kind] ?? 'bg-zinc-400';
             return (
-              <li key={event.id} className="flex gap-2.5 py-2.5 first:pt-1.5 last:pb-1.5">
+              <li key={event.id} className="relative">
                 <span
-                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${tone.tile} ${tone.iconColor}`}
-                >
-                  <Icon size={15} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate text-[12px] font-semibold text-slate-800">{event.title}</p>
-                    <span className="shrink-0 text-[10px] text-slate-400">
-                      {formatRelativeTime(event.timestamp)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                    {event.documentName}
-                  </p>
-                  <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-slate-400">
-                    {event.detail}
-                  </p>
+                  aria-hidden="true"
+                  className={`absolute -left-[20.5px] top-[5px] h-2 w-2 rounded-full ring-[3px] ring-white ${dot}`}
+                />
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="truncate text-[12px] font-medium text-zinc-900">{event.title}</p>
+                  <span className="shrink-0 font-mono text-[10px] text-zinc-400">
+                    {formatRelativeTime(event.timestamp)}
+                  </span>
                 </div>
+                <p className="mt-0.5 truncate text-[11.5px] text-zinc-600">{event.documentName}</p>
+                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-400">
+                  {event.detail}
+                </p>
               </li>
             );
           })}
-        </ul>
+        </ol>
       )}
-    </Card>
+    </section>
   );
 }

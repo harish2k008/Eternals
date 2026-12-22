@@ -1,11 +1,15 @@
+import { maskSensitiveText, sanitizeLogMeta } from './masking.js';
+
 type Level = 'debug' | 'info' | 'warn' | 'error';
 
 function write(level: Level, message: string, meta?: unknown) {
+  const safeMessage = maskSensitiveText(message);
+  const safeMeta = meta !== undefined ? sanitizeLogMeta(meta) : undefined;
   const line = {
     time: new Date().toISOString(),
     level,
-    message,
-    ...(meta && typeof meta === 'object' ? { meta } : meta !== undefined ? { meta } : {}),
+    message: safeMessage,
+    ...(safeMeta !== undefined ? { meta: safeMeta } : {}),
   };
   const text = JSON.stringify(line);
   if (level === 'error') console.error(text);

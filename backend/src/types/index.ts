@@ -1,6 +1,7 @@
 export type FrontendDocumentStatus = 'verified' | 'pending_review' | 'failed' | 'processing';
 export type VerificationStatus = 'passed' | 'flagged' | 'mismatch' | 'failed' | 'pending';
 export type FrontendFieldStatus = 'validated' | 'warning' | 'error' | 'missing' | 'pending';
+export type ValidationCategory = 'mandatory_error' | 'optional_inconsistency' | 'informational_warning';
 
 export interface AuthUser {
   id: string;
@@ -43,6 +44,64 @@ export interface GeminiExecutionMeta {
   lastHttpStatus?: number;
 }
 
+export interface InvoiceLineItem {
+  description: string;
+  quantity: number | null;
+  unitPrice: number | null;
+  taxPercent: number | null;
+  taxAmount: number | null;
+  discount: number | null;
+  lineTotal: number | null;
+  confidence?: number;
+  page?: number;
+}
+
+export interface MathValidationCheck {
+  id: string;
+  label: string;
+  formula: string;
+  expected: number;
+  actual: number;
+  difference: number;
+  tolerance: number;
+  passed: boolean;
+  taxInclusive?: boolean;
+  affectedFields: string[];
+  message: string;
+}
+
+export interface MathValidationReport {
+  applicable: boolean;
+  passed: boolean;
+  taxInclusive: boolean;
+  checks: MathValidationCheck[];
+  failedCount: number;
+  summary: string;
+}
+
+export interface ImageQualityIssue {
+  code: 'blur' | 'low_resolution' | 'poor_readability' | 'partially_obscured' | 'orientation' | 'unreadable_image';
+  severity: 'warning' | 'error';
+  metric?: number;
+  threshold?: number;
+  message: string;
+}
+
+export interface ImageQualityReport {
+  status: 'good' | 'warning' | 'poor' | 'skipped';
+  needsReview: boolean;
+  blurScore: number | null;
+  width: number | null;
+  height: number | null;
+  contrastStd: number | null;
+  meanBrightness: number | null;
+  obscuredRatio: number | null;
+  orientation: number | null;
+  blurThreshold: number;
+  issues: ImageQualityIssue[];
+  summary: string;
+}
+
 export interface AiExtractionResponse {
   fields: Array<{
     key: string;
@@ -51,6 +110,10 @@ export interface AiExtractionResponse {
     evidence: string | null;
     page: number;
   }>;
+  lineItems?: InvoiceLineItem[];
+  containsHandwriting?: boolean;
+  transcribedText?: string | null;
+  handwritingUncertainty?: Array<{ excerpt: string; reason: string }>;
   missingFields: string[];
   suspiciousValues: Array<{ field: string; issue: string }>;
   summary: string;

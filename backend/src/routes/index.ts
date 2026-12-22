@@ -7,10 +7,12 @@ import * as auth from '../controllers/auth.controller.js';
 import * as docs from '../controllers/documents.controller.js';
 import * as domain from '../controllers/domain.controller.js';
 import {
+  analyticsQuerySchema,
   approveFieldSchema,
   changePasswordSchema,
   compareQuerySchema,
   correctFieldSchema,
+  exportDocumentsSchema,
   fieldParamSchema,
   idParamSchema,
   listDocumentsQuerySchema,
@@ -34,15 +36,18 @@ authRouter.post('/change-password', requireAuth, validate({ body: changePassword
 export const documentsRouter = Router();
 documentsRouter.use(requireAuth);
 documentsRouter.post('/upload', uploadLimiter, uploadMany('files'), requireFiles, docs.uploadDocuments);
+documentsRouter.post('/export', validate({ body: exportDocumentsSchema }), docs.exportDocumentsBulkHandler);
 documentsRouter.get('/', validate({ query: listDocumentsQuerySchema }), docs.listDocuments);
 documentsRouter.get('/all', docs.listAllDocuments);
 documentsRouter.get('/:id', validate({ params: idParamSchema }), docs.getDocument);
+documentsRouter.get('/:id/export', validate({ params: idParamSchema }), docs.exportDocumentHandler);
 documentsRouter.patch(
   '/:id/category',
   validate({ params: idParamSchema, body: patchDocumentCategorySchema }),
   docs.patchDocumentCategory,
 );
 documentsRouter.delete('/:id', validate({ params: idParamSchema }), docs.deleteDocument);
+documentsRouter.get('/:id/preview', validate({ params: idParamSchema }), docs.previewDocument);
 documentsRouter.get('/:id/download', validate({ params: idParamSchema }), docs.downloadDocument);
 documentsRouter.post('/:id/extract', validate({ params: idParamSchema }), docs.extractDocument);
 documentsRouter.get('/:id/extraction', validate({ params: idParamSchema }), docs.getExtraction);
@@ -65,13 +70,21 @@ documentsRouter.post(
   validate({ params: fieldParamSchema, body: correctFieldSchema }),
   domain.correctReviewField,
 );
+documentsRouter.post(
+  '/:id/review/image-quality/approve',
+  validate({ params: idParamSchema, body: approveFieldSchema }),
+  docs.approveImageQualityHandler,
+);
 documentsRouter.post('/:id/review/finalize', validate({ params: idParamSchema }), domain.finalizeReview);
 documentsRouter.get('/:id/pipeline', validate({ params: idParamSchema }), domain.getDocumentPipeline);
 
-// ---- Activities ----
+// ---- Activities / Notifications ----
 export const activitiesRouter = Router();
 activitiesRouter.use(requireAuth);
 activitiesRouter.get('/', docs.listActivitiesHandler);
+activitiesRouter.post('/dismiss-all', docs.dismissAllActivitiesHandler);
+activitiesRouter.patch('/:id/read', validate({ params: idParamSchema }), docs.markActivityReadHandler);
+activitiesRouter.patch('/:id/dismiss', validate({ params: idParamSchema }), docs.dismissActivityHandler);
 
 // ---- Reviews ----
 export const reviewsRouter = Router();
@@ -96,9 +109,9 @@ validationRouter.get('/compare', validate({ query: compareQuerySchema }), domain
 // ---- Analytics ----
 export const analyticsRouter = Router();
 analyticsRouter.use(requireAuth);
-analyticsRouter.get('/overview', domain.analyticsOverview);
-analyticsRouter.get('/trends', domain.analyticsTrends);
-analyticsRouter.get('/summary', domain.analyticsOverview);
+analyticsRouter.get('/overview', validate({ query: analyticsQuerySchema }), domain.analyticsOverview);
+analyticsRouter.get('/trends', validate({ query: analyticsQuerySchema }), domain.analyticsTrends);
+analyticsRouter.get('/summary', validate({ query: analyticsQuerySchema }), domain.analyticsOverview);
 
 // ---- Settings ----
 export const settingsRouter = Router();
@@ -106,3 +119,4 @@ settingsRouter.use(requireAuth);
 settingsRouter.get('/', domain.getSettings);
 settingsRouter.patch('/', validate({ body: settingsPatchSchema }), domain.patchSettings);
 settingsRouter.get('/ai-status', domain.getAiStatus);
+settingsRouter.get('/security-summary', domain.getSecuritySummary);

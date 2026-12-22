@@ -10,8 +10,8 @@ function AppShell() {
   if (authLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas">
-        <div className="flex items-center gap-2.5 text-[13px] font-medium text-slate-600">
-          <Loader2 size={16} className="animate-spin text-blue-600" />
+        <div className="flex items-center gap-2.5 text-[12.5px] font-medium text-zinc-600">
+          <Loader2 size={15} className="animate-spin text-zinc-800" />
           Loading workspace…
         </div>
       </div>

@@ -40,6 +40,9 @@ interface AppContextValue {
   refreshAll: () => Promise<void>;
   refreshDocuments: () => Promise<void>;
   refreshActivities: () => Promise<void>;
+  dismissNotification: (activityId: string) => Promise<void>;
+  dismissAllNotifications: () => Promise<void>;
+  markNotificationRead: (activityId: string) => Promise<void>;
   deleteDocument: (docId: string) => Promise<void>;
   updateDocumentCategory: (
     docId: string,
@@ -47,7 +50,11 @@ interface AppContextValue {
     reason?: string,
     reprocess?: boolean,
   ) => Promise<DocumentItem>;
-  submitReview: (docId: string, decision: 'approved' | 'rejected', comments: string) => Promise<void>;
+  submitReview: (
+    docId: string,
+    decision: 'approved' | 'rejected',
+    comments: string,
+  ) => Promise<{ finalized?: boolean; workflowState?: string }>;
   toast: (message: string, tone?: ToastTone) => void;
 }
 
@@ -69,9 +76,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [activities, setActivities] = useState<ActivityEvent[]>([]);
   const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const timersRef = useRef<number[]>([]);
+  const timersRef = useRef<Map<string, number>>(new Map());
 
   const dismissToast = useCallback((id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
@@ -80,18 +92,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
       const timer = window.setTimeout(() => dismissToast(id), 4600);
-      timersRef.current.push(timer);
+      timersRef.current.set(id, timer);
     },
     [dismissToast],
   );
 
   useEffect(() => {
+    const timers = timersRef.current;
     return () => {
-      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
     };
   }, []);
 
   const clearSession = useCallback(() => {
+    documentsService.clearPreviewCache();
     setAuthToken(null);
     setUser(null);
     setDocuments([]);
@@ -115,6 +130,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshActivities = useCallback(async () => {
     const items = await documentsService.listActivities(40);
     setActivities(items);
+  }, []);
+
+  const markNotificationRead = useCallback(async (activityId: string) => {
+    const updated = await documentsService.markActivityRead(activityId);
+    setActivities((prev) => prev.map((item) => (item.id === activityId ? updated : item)));
+  }, []);
+
+  const dismissNotification = useCallback(async (activityId: string) => {
+    const updated = await documentsService.dismissActivity(activityId);
+    setActivities((prev) => prev.map((item) => (item.id === activityId ? updated : item)));
+  }, []);
+
+  const dismissAllNotifications = useCallback(async () => {
+    const res = await documentsService.dismissAllActivities();
+    setActivities((prev) =>
+      prev.map((item) =>
+        item.dismissedAt ? item : { ...item, readAt: item.readAt ?? res.dismissedAt, dismissedAt: res.dismissedAt },
+      ),
+    );
   }, []);
 
   const refreshAll = useCallback(async () => {
@@ -204,17 +238,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteDocument = useCallback(
     async (docId: string) => {
-      const target = documents.find((doc) => doc.id === docId);
-      const res = await documentsService.delete(docId);
+      await documentsService.delete(docId);
       setDocuments((prev) => prev.filter((doc) => doc.id !== docId));
+      setActivities((prev) =>
+        prev.filter((item) => item.documentId !== docId),
+      );
       await refreshActivities().catch(() => undefined);
-      if (res.fileWarnings?.length) {
-        toast(`"${target?.name ?? 'Document'}" deleted from database (file cleanup warning).`, 'warning');
-      } else {
-        toast(`"${target?.name ?? 'Document'}" was permanently deleted.`, 'success');
-      }
+      toast('Document deleted successfully.', 'success');
     },
-    [documents, refreshActivities, toast],
+    [refreshActivities, toast],
   );
 
   const updateDocumentCategory = useCallback(
@@ -249,10 +281,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       await Promise.all([refreshDocuments(), refreshActivities()]);
       if (decision === 'approved') {
-        toast(`${target?.name ?? 'Document'} approved and verified.`, 'success');
+        if (record.finalized === false || record.workflowState === 'VERIFICATION_FAILED') {
+          toast(
+            `${target?.name ?? 'Document'} could not be finalized — required fields remain missing or invalid.`,
+            'warning',
+          );
+        } else {
+          toast(`${target?.name ?? 'Document'} approved and verified.`, 'success');
+        }
       } else {
         toast(`${target?.name ?? 'Document'} rejected and moved to failed validations.`, 'warning');
       }
+      return { finalized: record.finalized, workflowState: record.workflowState };
     },
     [documents, refreshDocuments, refreshActivities, toast],
   );
@@ -274,6 +314,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshAll,
       refreshDocuments,
       refreshActivities,
+      dismissNotification,
+      dismissAllNotifications,
+      markNotificationRead,
       deleteDocument,
       updateDocumentCategory,
       submitReview,
@@ -294,6 +337,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshAll,
       refreshDocuments,
       refreshActivities,
+      dismissNotification,
+      dismissAllNotifications,
+      markNotificationRead,
       deleteDocument,
       updateDocumentCategory,
       submitReview,

@@ -25,9 +25,9 @@ export function ChartTooltip({
 }: ChartTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="min-w-[140px] rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-pop">
+    <div className="min-w-[140px] rounded-md border border-slate-200 bg-white px-2.5 py-2 shadow-pop">
       {label !== undefined && (
-        <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
+        <p className="mb-1 text-[10.5px] font-medium text-slate-500">
           {labelPrefix ? `${labelPrefix} ` : ''}
           {label}
         </p>

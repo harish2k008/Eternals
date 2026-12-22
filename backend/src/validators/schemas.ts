@@ -64,6 +64,11 @@ export const fieldParamSchema = z.object({
   fieldId: z.string().trim().min(1).max(80),
 });
 
+export const exportDocumentsSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid document identifier')).min(1, 'Select at least one document').max(100),
+  format: z.enum(['csv', 'xlsx']).default('xlsx'),
+});
+
 export const compareQuerySchema = z.object({
   ids: z.string().trim().min(1).max(400),
 });
@@ -73,6 +78,14 @@ export const listJobsQuerySchema = z.object({
   documentId: z.string().uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const analyticsQuerySchema = z.object({
+  range: z.enum(['7d', '30d', '90d', '6m', 'all']).optional(),
+  from: z.string().trim().max(40).optional(),
+  to: z.string().trim().max(40).optional(),
+  type: documentTypeEnum.optional(),
+  status: z.enum(['all', 'verified', 'pending_review', 'rejected', 'failed', 'processing']).optional(),
 });
 
 export const settingsPatchSchema = z
@@ -92,6 +105,15 @@ export const settingsPatchSchema = z
       .object({
         autoClassify: z.boolean().optional(),
         targetedRetry: z.boolean().optional(),
+        requireSensitiveApproval: z.boolean().optional(),
+        sensitivityPolicy: z
+          .object({
+            low: z.enum(['auto_if_valid', 'human_review']).optional(),
+            medium: z.enum(['auto_if_valid', 'human_review']).optional(),
+            high: z.enum(['auto_if_valid', 'human_review']).optional(),
+          })
+          .partial()
+          .optional(),
         confidenceThreshold: z.number().min(50).max(100).optional(),
         retryAttempts: z.number().int().min(0).max(5).optional(),
         ocrLanguage: z.string().max(40).optional(),

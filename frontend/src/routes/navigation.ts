@@ -2,11 +2,9 @@ import {
   BarChart3,
   ClipboardCheck,
   FileStack,
-  GitCompare,
   LayoutDashboard,
   ScanText,
   Settings,
-  UploadCloud,
   Workflow,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -16,29 +14,30 @@ export interface NavItem {
   to: string;
   icon: LucideIcon;
   end?: boolean;
-  section: 'Workspace' | 'Intelligence' | 'Account';
   badge?: 'review';
+  section: 'workspace' | 'system';
 }
 
 export const navItems: NavItem[] = [
-  { label: 'Overview', to: '/', icon: LayoutDashboard, end: true, section: 'Workspace' },
-  { label: 'Documents', to: '/documents', icon: FileStack, section: 'Workspace' },
-  { label: 'Upload Documents', to: '/upload', icon: UploadCloud, section: 'Workspace' },
-  { label: 'Processing Pipeline', to: '/pipeline', icon: Workflow, section: 'Intelligence' },
-  { label: 'Extraction Results', to: '/extraction', icon: ScanText, section: 'Intelligence' },
-  { label: 'Validation & Comparison', to: '/validation', icon: GitCompare, section: 'Intelligence' },
+  { label: 'Dashboard', to: '/', icon: LayoutDashboard, end: true, section: 'workspace' },
+  { label: 'Documents', to: '/documents', icon: FileStack, section: 'workspace' },
+  { label: 'Pipeline', to: '/pipeline', icon: Workflow, section: 'workspace' },
   {
-    label: 'Review Center',
+    label: 'Human Verification',
     to: '/review',
     icon: ClipboardCheck,
-    section: 'Intelligence',
     badge: 'review',
+    section: 'workspace',
   },
-  { label: 'Analytics', to: '/analytics', icon: BarChart3, section: 'Account' },
-  { label: 'Settings', to: '/settings', icon: Settings, section: 'Account' },
+  { label: 'Final Verification', to: '/extraction', icon: ScanText, section: 'workspace' },
+  { label: 'Analytics', to: '/analytics', icon: BarChart3, section: 'system' },
+  { label: 'Settings', to: '/settings', icon: Settings, section: 'system' },
 ];
 
-export const navSections: Array<NavItem['section']> = ['Workspace', 'Intelligence', 'Account'];
+export const navSections: Array<{ id: 'workspace' | 'system'; label: string }> = [
+  { id: 'workspace', label: 'Workspace' },
+  { id: 'system', label: 'Insights & System' },
+];
 
 export interface RouteMeta {
   title: string;
@@ -49,47 +48,47 @@ export interface RouteMeta {
 export const routeMeta: Record<string, RouteMeta> = {
   '/': {
     title: 'Dashboard',
-    subtitle: 'Monitor document throughput, verification quality and review workload.',
-    breadcrumb: 'Overview',
+    subtitle: 'Overview of your uploaded documents and items requiring attention.',
+    breadcrumb: 'Dashboard',
   },
   '/documents': {
     title: 'Documents',
-    subtitle: 'Search, filter and inspect every document in your workspace.',
+    subtitle: 'Manage, upload, search, and export your documents.',
     breadcrumb: 'Documents',
   },
   '/upload': {
     title: 'Upload Documents',
-    subtitle: 'Add source documents for classification, extraction and verification.',
-    breadcrumb: 'Upload Documents',
+    subtitle: 'Add documents for information extraction and validation.',
+    breadcrumb: 'Upload',
   },
   '/pipeline': {
-    title: 'Processing Pipeline',
-    subtitle: 'Follow each document through the 11-stage intelligence workflow.',
-    breadcrumb: 'Processing Pipeline',
-  },
-  '/extraction': {
-    title: 'Extraction Results',
-    subtitle: 'Review structured fields, confidence scores and source regions.',
-    breadcrumb: 'Extraction Results',
-  },
-  '/validation': {
-    title: 'Validation & Comparison',
-    subtitle: 'Compare values across documents and resolve cross-record conflicts.',
-    breadcrumb: 'Validation & Comparison',
+    title: 'Pipeline',
+    subtitle: 'Track document progress and see the recommended next action for each file.',
+    breadcrumb: 'Pipeline',
   },
   '/review': {
-    title: 'Review Center',
-    subtitle: 'Resolve flagged fields and approve or reject exceptions.',
-    breadcrumb: 'Review Center',
+    title: 'Human Verification',
+    subtitle: 'Review and resolve flagged fields before final verification.',
+    breadcrumb: 'Human Verification',
+  },
+  '/extraction': {
+    title: 'Final Verification',
+    subtitle: 'Inspect verified information and export to CSV or Excel.',
+    breadcrumb: 'Final Verification',
+  },
+  '/validation': {
+    title: 'Document Comparison',
+    subtitle: 'Compare extracted values across multiple documents.',
+    breadcrumb: 'Comparison',
   },
   '/analytics': {
     title: 'Analytics',
-    subtitle: 'Measure throughput, quality, duplicates and processing duration.',
+    subtitle: 'Real-time metrics, document volume, verification outcomes, and processing trends.',
     breadcrumb: 'Analytics',
   },
   '/settings': {
     title: 'Settings',
-    subtitle: 'Manage your profile, processing rules and workspace preferences.',
+    subtitle: 'Manage your general, document, verification, and account security preferences.',
     breadcrumb: 'Settings',
   },
 };

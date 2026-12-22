@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma.js';
 import { serializeDocument } from '../utils/serialize.js';
+import { maskSensitiveFieldValue, maskSensitiveText } from '../utils/masking.js';
 import type { AuthUser } from '../types/index.js';
 
 const COMPARISON_FIELDS = [
@@ -82,6 +83,25 @@ async function loadCandidateDocs(userId: string, ids?: string[]): Promise<Candid
   }));
 }
 
+function maskDerivedValues(
+  values: Record<string, string | undefined>,
+  docType: string,
+  docName: string,
+): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [key, val] of Object.entries(values)) {
+    if (val === undefined) continue;
+    if (key === 'remittance_account') {
+      out[key] = maskSensitiveFieldValue('account_number', val, docType, { documentType: docType, documentName: docName }) ?? undefined;
+    } else if (key === 'po_reference') {
+      out[key] = maskSensitiveFieldValue('document_number', val, docType, { documentType: docType, documentName: docName }) ?? undefined;
+    } else {
+      out[key] = maskSensitiveText(val, { documentType: docType, documentName: docName });
+    }
+  }
+  return out;
+}
+
 export async function getComparisonCandidates(user: AuthUser) {
   const [docs, allDocs] = await Promise.all([
     loadCandidateDocs(user.id),
@@ -92,7 +112,7 @@ export async function getComparisonCandidates(user: AuthUser) {
     candidates[doc.id] = {
       docId: doc.id,
       role: `${doc.type} · ${doc.status === 'requires_review' ? 'needs review' : doc.status}`,
-      values: deriveValues(doc.extractionFields),
+      values: maskDerivedValues(deriveValues(doc.extractionFields), doc.type, doc.name),
     };
   }
   return {
@@ -121,11 +141,31 @@ export async function compareDocuments(user: AuthUser, ids: string[]) {
       group: field.group,
       reference: field.reference,
       result,
-      cells: cells.map((cell) => ({
-        docId: cell.docId,
-        value: cell.value,
-        status: !cell.value || !cell.value.trim() ? 'missing' : hasMismatch ? 'mismatch' : 'match',
-      })),
+      cells: cells.map((cell) => {
+        const doc = ordered.find((d) => d.id === cell.docId);
+        const maskedCellValue =
+          cell.value === undefined
+            ? undefined
+            : field.id === 'remittance_account'
+              ? maskSensitiveFieldValue('account_number', cell.value, doc?.type, {
+                  documentType: doc?.type,
+                  documentName: doc?.name,
+                }) ?? undefined
+              : field.id === 'po_reference'
+                ? maskSensitiveFieldValue('document_number', cell.value, doc?.type, {
+                    documentType: doc?.type,
+                    documentName: doc?.name,
+                  }) ?? undefined
+                : maskSensitiveText(cell.value, {
+                    documentType: doc?.type,
+                    documentName: doc?.name,
+                  });
+        return {
+          docId: cell.docId,
+          value: maskedCellValue,
+          status: !cell.value || !cell.value.trim() ? 'missing' : hasMismatch ? 'mismatch' : 'match',
+        };
+      }),
     };
   });
 

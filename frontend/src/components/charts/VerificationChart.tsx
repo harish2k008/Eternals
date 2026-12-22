@@ -17,9 +17,9 @@ export interface VerificationTrendPoint {
 }
 
 const legend = [
-  { key: 'successful', label: 'Successful', color: '#22c55e' },
-  { key: 'flagged', label: 'Flagged', color: '#f59e0b' },
-  { key: 'failed', label: 'Failed', color: '#ef4444' },
+  { key: 'successful', label: 'Successful', color: '#059669' },
+  { key: 'flagged', label: 'Flagged', color: '#d97706' },
+  { key: 'failed', label: 'Failed', color: '#dc2626' },
 ];
 
 export function VerificationChart({ data }: { data: VerificationTrendPoint[] }) {
@@ -27,8 +27,8 @@ export function VerificationChart({ data }: { data: VerificationTrendPoint[] }) 
     <div className="flex h-[224px] w-full flex-col">
       <div className="mb-1 flex flex-wrap items-center gap-x-3.5 gap-y-1">
         {legend.map((item) => (
-          <span key={item.key} className="flex items-center gap-1.5 text-[10.5px] font-medium text-slate-500">
-            <span className="h-1.5 w-3 rounded-full" style={{ backgroundColor: item.color }} />
+          <span key={item.key} className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+            <span className="h-[2px] w-3 rounded-full" style={{ backgroundColor: item.color }} />
             {item.label}
           </span>
         ))}
@@ -36,19 +36,19 @@ export function VerificationChart({ data }: { data: VerificationTrendPoint[] }) 
       <div className="min-h-0 flex-1">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 6, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke="#eef2f6" strokeDasharray="3 3" vertical={false} />
+            <CartesianGrid stroke="#f1f5f9" vertical={false} />
             <XAxis
               dataKey="day"
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 10.5, fill: '#94a3b8' }}
+              tick={{ fontSize: 10.5, fill: '#64748b' }}
               dy={4}
             />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 10.5, fill: '#94a3b8' }}
-              width={36}
+              tick={{ fontSize: 10.5, fill: '#64748b' }}
+              width={32}
               tickCount={5}
               allowDecimals={false}
             />
@@ -57,8 +57,8 @@ export function VerificationChart({ data }: { data: VerificationTrendPoint[] }) 
               type="monotone"
               dataKey="successful"
               name="Successful"
-              stroke="#22c55e"
-              strokeWidth={2.2}
+              stroke="#059669"
+              strokeWidth={1.75}
               dot={false}
               activeDot={{ r: 3.5, strokeWidth: 0 }}
               isAnimationActive={false}
@@ -67,8 +67,8 @@ export function VerificationChart({ data }: { data: VerificationTrendPoint[] }) 
               type="monotone"
               dataKey="flagged"
               name="Flagged"
-              stroke="#f59e0b"
-              strokeWidth={2}
+              stroke="#d97706"
+              strokeWidth={1.75}
               dot={false}
               activeDot={{ r: 3.5, strokeWidth: 0 }}
               isAnimationActive={false}
@@ -77,8 +77,8 @@ export function VerificationChart({ data }: { data: VerificationTrendPoint[] }) 
               type="monotone"
               dataKey="failed"
               name="Failed"
-              stroke="#ef4444"
-              strokeWidth={2}
+              stroke="#dc2626"
+              strokeWidth={1.75}
               dot={false}
               activeDot={{ r: 3.5, strokeWidth: 0 }}
               isAnimationActive={false}

@@ -16,11 +16,12 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  documents Document[]
-  jobs      ProcessingJob[]
-  reviews   ReviewRecord[]
-  settings  ApplicationSettings?
-  audits    AuditLog[]
+  documents   Document[]
+  jobs        ProcessingJob[]
+  reviews     ReviewRecord[]
+  reviewCases ReviewCase[]
+  settings    ApplicationSettings?
+  audits      AuditLog[]
 
   @@index([email])
 }
@@ -33,7 +34,16 @@ model Document {
   extension       String
   sizeBytes       Int
   checksum        String
+  imageSha256     String?
   storagePath     String
+  imageQualityScore       Float?
+  imageQualityStatus      String?
+  imageQualityIssues      Json?
+  imageQualityNeedsReview Boolean @default(false)
+  humanReviewRequired     Boolean @default(false)
+  sensitivityLevel        String  @default("low")
+  verificationDecision    String?
+  verificationReason      String?
   pageCount       Int       @default(1)
   documentType    String    @default("Other")
   status          String    @default("uploaded")
@@ -65,6 +75,7 @@ model Document {
   extractions ExtractionResult[]
   validations ValidationResult[]
   reviews     ReviewRecord[]
+  reviewCases ReviewCase[]
   jobs        ProcessingJob[]
   audits      AuditLog[]
   activities  Activity[]
@@ -72,6 +83,7 @@ model Document {
   @@index([userId, createdAt])
   @@index([userId, status])
   @@index([userId, checksum])
+  @@unique([userId, imageSha256])
 }
 
 model DocumentVersion {
@@ -102,6 +114,8 @@ model ExtractionResult {
   flaggedCount      Int      @default(0)
   missingFields     Json     @default("[]")
   suspiciousValues  Json     @default("[]")
+  lineItems         Json     @default("[]")
+  mathValidation    Json?
   createdAt         DateTime @default(now())
 
   document   Document           @relation(fields: [documentId], references: [id], onDelete: Cascade)
@@ -178,6 +192,29 @@ model ReviewRecord {
   @@index([documentId, createdAt])
 }
 
+model ReviewCase {
+  id               String    @id @default(uuid())
+  documentId       String
+  /// Equals documentId while status = 'open', null once resolved ('accepted' | 'rejected').
+  /// Enforces at most ONE active Human Verification case per document in PostgreSQL.
+  activeDocumentId String?   @unique
+  userId           String
+  status           String    @default("open")
+  sensitivityLevel String    @default("medium")
+  reason           String
+  reviewerId       String?
+  reviewedAt       DateTime?
+  comments         String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  reviewer User?    @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, updatedAt])
+  @@index([documentId, createdAt])
+}
+
 model ProcessingJob {
   id         String    @id @default(uuid())
   documentId String
@@ -227,12 +264,15 @@ model Activity {
   kind       String
   title      String
   detail     String
-  metadata   Json?
-  createdAt  DateTime @default(now())
+  metadata    Json?
+  readAt      DateTime?
+  dismissedAt DateTime?
+  createdAt   DateTime  @default(now())
 
   document Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+  @@index([userId, dismissedAt, createdAt])
 }
 
 model ApplicationSettings {

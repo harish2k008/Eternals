@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
 import { AppError } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
+import { maskSensitiveText } from '../utils/masking.js';
 
 export function notFoundHandler(req: Request, res: Response) {
   res.status(404).json({
@@ -14,7 +15,7 @@ export function notFoundHandler(req: Request, res: Response) {
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
     res.status(err.status).json({
-      error: { code: err.code, message: err.message, details: err.details },
+      error: { code: err.code, message: maskSensitiveText(err.message), details: err.details },
     });
     return;
   }

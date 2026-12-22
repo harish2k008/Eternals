@@ -99,7 +99,7 @@ export function TextareaInput({
       <textarea
         id={areaId}
         className={cn(
-          'w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.02)] transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15',
+          'w-full rounded border border-slate-200 bg-white px-2.5 py-2 text-[12.5px] text-slate-800 transition-colors placeholder:text-slate-400 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/5',
           className,
         )}
         {...rest}

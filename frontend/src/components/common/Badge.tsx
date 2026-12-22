@@ -19,8 +19,8 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-semibold leading-4',
-        className ?? 'border-slate-200 bg-slate-50 text-slate-600',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-1.5 py-[1px] text-[10.5px] font-medium leading-[16px]',
+        className ?? 'border-zinc-200 bg-surface text-zinc-600',
       )}
     >
       {dotClassName && <span className={cn('h-1.5 w-1.5 rounded-full', dotClassName)} />}

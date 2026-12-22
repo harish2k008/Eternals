@@ -31,9 +31,9 @@ const iconMap: Record<DocumentType, LucideIcon> = {
 };
 
 const sizeMap = {
-  sm: { tile: 'h-7 w-7 rounded-md', icon: 14 },
-  md: { tile: 'h-9 w-9 rounded-lg', icon: 17 },
-  lg: { tile: 'h-11 w-11 rounded-lg', icon: 20 },
+  sm: { tile: 'h-7 w-7 rounded', icon: 14 },
+  md: { tile: 'h-8 w-8 rounded-md', icon: 16 },
+  lg: { tile: 'h-10 w-10 rounded-md', icon: 18 },
 };
 
 export function DocumentTypeIcon({

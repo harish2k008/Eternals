@@ -1,16 +1,32 @@
+import fs from 'node:fs';
+import fsPromises from 'node:fs/promises';
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { AppError } from '../utils/errors.js';
 import * as documentService from '../services/document.service.js';
+import * as exportService from '../services/export.service.js';
 import * as pipelineService from '../services/pipeline.service.js';
 import * as extractionService from '../services/extraction.service.js';
-import { listActivities } from '../repositories/activity.repository.js';
+import * as reviewService from '../services/review.service.js';
+import {
+  dismissActivity,
+  dismissAllActivities,
+  listActivities,
+  markActivityRead,
+} from '../repositories/activity.repository.js';
 import { prisma } from '../config/prisma.js';
 
 export const uploadDocuments = asyncHandler(async (req: Request, res: Response) => {
   const files = (req.files as Express.Multer.File[]) ?? [];
   const uploaded: Array<{ document: unknown; jobId: string | null; alreadyRunning: boolean; duplicateOf?: string }> = [];
-  const rejected: Array<{ name: string; reason: string }> = [];
+  const rejected: Array<{
+    name: string;
+    reason: string;
+    code?: string;
+    duplicate?: boolean;
+    existingDocumentId?: string;
+    existingDocumentName?: string;
+  }> = [];
   let firstError: unknown = null;
 
   for (const file of files) {
@@ -19,9 +35,21 @@ export const uploadDocuments = asyncHandler(async (req: Request, res: Response) 
       uploaded.push(outcome);
     } catch (error) {
       if (!firstError) firstError = error;
+      const details =
+        error instanceof AppError && error.details && typeof error.details === 'object'
+          ? (error.details as { existingDocumentId?: string; existingDocumentName?: string; duplicate?: boolean })
+          : undefined;
       rejected.push({
         name: file.originalname,
         reason: error instanceof Error ? error.message : 'Upload failed.',
+        ...(error instanceof AppError ? { code: error.code } : {}),
+        ...(details?.duplicate
+          ? {
+              duplicate: true,
+              existingDocumentId: details.existingDocumentId,
+              existingDocumentName: details.existingDocumentName,
+            }
+          : {}),
       });
     }
   }
@@ -62,6 +90,87 @@ export const patchDocumentCategory = asyncHandler(async (req: Request, res: Resp
     req.ip,
   );
   res.json(result);
+});
+
+function encodeRfc5987Filename(name: string): string {
+  return encodeURIComponent(name).replace(/['()]/g, escape).replace(/\*/g, '%2A');
+}
+
+function asciiFallbackFilename(name: string): string {
+  const cleaned = name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+  return cleaned || 'document';
+}
+
+/**
+ * High-performance inline preview endpoint:
+ * - No blocking AuditLog DB write on every preview open.
+ * - ETag / If-None-Match (304 Not Modified) for instant repeated previews.
+ * - HTTP Range support (206 Partial Content) for progressive multi-page PDF streaming.
+ * - Strict Content-Disposition: inline + X-Content-Type-Options: nosniff.
+ */
+export const previewDocument = asyncHandler(async (req: Request, res: Response) => {
+  const { document, absolutePath } = await documentService.getDocumentFile(req.user!.id, req.params.id);
+  const stat = await fsPromises.stat(absolutePath);
+  const etag = `"${document.checksum.slice(0, 16)}-${stat.size}-${Math.floor(stat.mtimeMs)}"`;
+
+  res.setHeader('Content-Type', document.mimeType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.setHeader(
+    'Content-Disposition',
+    `inline; filename="${asciiFallbackFilename(document.name)}"; filename*=UTF-8''${encodeRfc5987Filename(document.name)}`,
+  );
+
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end();
+    return;
+  }
+
+  const rangeHeader = req.headers.range;
+  if (rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader.trim())) {
+    const [rawStart, rawEnd] = rangeHeader.trim().replace(/^bytes=/, '').split('-');
+    const total = stat.size;
+    let start = rawStart === '' ? 0 : Number(rawStart);
+    let end = rawEnd === '' ? total - 1 : Number(rawEnd);
+
+    if (rawStart === '' && rawEnd !== '') {
+      const suffixLen = Number(rawEnd);
+      start = Math.max(0, total - suffixLen);
+      end = total - 1;
+    }
+
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= total || start > end) {
+      res.setHeader('Content-Range', `bytes */${total}`);
+      res.status(416).end();
+      return;
+    }
+    end = Math.min(end, total - 1);
+    const chunkSize = end - start + 1;
+
+    res.status(206);
+    res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+    res.setHeader('Content-Length', String(chunkSize));
+
+    const stream = fs.createReadStream(absolutePath, { start, end });
+    stream.on('error', () => {
+      if (!res.headersSent) res.status(500).end();
+      else res.destroy();
+    });
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
+    return;
+  }
+
+  res.setHeader('Content-Length', String(stat.size));
+  const stream = fs.createReadStream(absolutePath);
+  stream.on('error', () => {
+    if (!res.headersSent) res.status(500).end();
+    else res.destroy();
+  });
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
 });
 
 export const downloadDocument = asyncHandler(async (req: Request, res: Response) => {
@@ -121,6 +230,46 @@ export const getValidation = asyncHandler(async (req: Request, res: Response) =>
 
 export const listActivitiesHandler = asyncHandler(async (req: Request, res: Response) => {
   const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 30) || 30));
-  const items = await listActivities(req.user!.id, limit);
+  const activeOnly = req.query.activeOnly === 'true' || req.query.activeOnly === '1';
+  const items = await listActivities(req.user!.id, limit, { activeOnly });
   res.json(items);
+});
+
+export const markActivityReadHandler = asyncHandler(async (req: Request, res: Response) => {
+  const item = await markActivityRead(req.user!.id, req.params.id);
+  res.json(item);
+});
+
+export const dismissActivityHandler = asyncHandler(async (req: Request, res: Response) => {
+  const item = await dismissActivity(req.user!.id, req.params.id);
+  res.json(item);
+});
+
+export const dismissAllActivitiesHandler = asyncHandler(async (req: Request, res: Response) => {
+  const result = await dismissAllActivities(req.user!.id);
+  res.json(result);
+});
+
+export const exportDocumentHandler = asyncHandler(async (req: Request, res: Response) => {
+  const format = req.query.format === 'csv' ? 'csv' : 'xlsx';
+  const result = await exportService.exportDocumentsData(req.user!, [req.params.id], format);
+  res.setHeader('Content-Type', result.mimeType);
+  res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(result.buffer);
+});
+
+export const exportDocumentsBulkHandler = asyncHandler(async (req: Request, res: Response) => {
+  const { ids, format } = req.body as { ids: string[]; format: 'csv' | 'xlsx' };
+  const result = await exportService.exportDocumentsData(req.user!, ids, format);
+  res.setHeader('Content-Type', result.mimeType);
+  res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(result.buffer);
+});
+
+export const approveImageQualityHandler = asyncHandler(async (req: Request, res: Response) => {
+  const { comments } = req.body as { comments?: string };
+  const result = await reviewService.approveImageQuality(req.user!, req.params.id, comments ?? '');
+  res.json(result);
 });

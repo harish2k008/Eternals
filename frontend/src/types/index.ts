@@ -73,7 +73,58 @@ export interface DocumentItem {
   finalVerifiedAt?: string | null;
   mimeType?: string;
   extension?: string;
+  imageQualityScore?: number | null;
+  imageQualityStatus?: 'good' | 'warning' | 'poor' | 'skipped' | string | null;
+  imageQualityIssues?: ImageQualityIssue[] | null;
+  imageQualityNeedsReview?: boolean;
+  humanReviewRequired?: boolean;
+  sensitivityLevel?: 'low' | 'medium' | 'high' | string;
+  verificationDecision?: string | null;
+  verificationReason?: string | null;
   errorMessage?: string | null;
+}
+
+export interface InvoiceLineItem {
+  description: string;
+  quantity: number | null;
+  unitPrice: number | null;
+  taxPercent: number | null;
+  taxAmount: number | null;
+  discount: number | null;
+  lineTotal: number | null;
+  confidence?: number;
+  page?: number;
+}
+
+export interface MathValidationCheck {
+  id: string;
+  label: string;
+  formula: string;
+  expected: number;
+  actual: number;
+  difference: number;
+  tolerance: number;
+  passed: boolean;
+  taxInclusive?: boolean;
+  affectedFields: string[];
+  message: string;
+}
+
+export interface MathValidationReport {
+  applicable: boolean;
+  passed: boolean;
+  taxInclusive: boolean;
+  checks: MathValidationCheck[];
+  failedCount: number;
+  summary: string;
+}
+
+export interface ImageQualityIssue {
+  code: string;
+  severity: 'warning' | 'error';
+  metric?: number;
+  threshold?: number;
+  message: string;
 }
 
 export type ActivityKind =
@@ -93,6 +144,8 @@ export interface ActivityEvent {
   documentId?: string;
   documentName: string;
   timestamp: string;
+  readAt?: string | null;
+  dismissedAt?: string | null;
 }
 
 export type StageStatus = 'completed' | 'active' | 'pending' | 'warning' | 'failed';
@@ -194,20 +247,37 @@ export interface ExtractedField {
   reviewedByName?: string;
   reviewedAt?: string;
   correctionReason?: string;
+  isMasked?: boolean;
 }
 
 export interface ExtractionResult {
   documentId?: string;
   documentName?: string;
   ready: boolean;
+  workflowState?: WorkflowState | string;
+  verification?: VerificationStatus;
+  documentStatus?: string;
+  humanReviewRequired?: boolean;
+  approvedAt?: string | null;
+  finalVerifiedAt?: string | null;
+  imageQualityScore?: number | null;
+  imageQualityStatus?: string | null;
+  imageQualityIssues?: ImageQualityIssue[] | null;
+  imageQualityNeedsReview?: boolean;
   extractionId?: string | null;
   version?: number;
   documentType?: string | null;
   model?: string | null;
   summary?: string | null;
+  rawText?: string | null;
+  containsHandwriting?: boolean;
+  handwritingUncertainty?: Array<{ excerpt: string; reason: string }>;
+  hasUnreadableMarkers?: boolean;
   createdAt?: string | null;
   fields: ExtractedField[];
   groups: Array<{ name: string; fields: ExtractedField[] }>;
+  lineItems?: InvoiceLineItem[];
+  mathValidation?: MathValidationReport | null;
   flaggedCount: number;
   averageConfidence: number;
   missingFields?: string[];
@@ -216,11 +286,17 @@ export interface ExtractionResult {
   rawOutput?: unknown;
 }
 
+export type ValidationCategory =
+  | 'mandatory_error'
+  | 'optional_inconsistency'
+  | 'informational_warning';
+
 export interface ValidationRuleRow {
   id: string;
   rule: string;
   fieldKey: string | null;
   severity: 'info' | 'warning' | 'error';
+  category?: ValidationCategory | null;
   passed: boolean;
   message: string;
   createdAt: string;
@@ -243,6 +319,17 @@ export interface ReviewEvidence {
   snippet: string;
 }
 
+export interface DateComparisonContext {
+  issueDateLabel: string;
+  issueDateValue: string;
+  issueDatePage?: number;
+  issueDateRegionId?: string;
+  dueDateLabel: string;
+  dueDateValue: string;
+  dueDatePage?: number;
+  dueDateRegionId?: string;
+}
+
 export interface ReviewFlag {
   id: string;
   fieldId: string;
@@ -260,6 +347,14 @@ export interface ReviewFlag {
   reviewedAt?: string;
   correctionReason?: string;
   isRequired?: boolean;
+  isMasked?: boolean;
+  isFlagged?: boolean;
+  needsAttention?: boolean;
+  issueCategory?: string;
+  validationCategory?: ValidationCategory;
+  comparisonDates?: DateComparisonContext;
+  expectedRequirement?: string;
+  reviewerGuidance?: string;
   issue: string;
   reasonForReview?: string;
   explanation: string;
@@ -278,14 +373,36 @@ export interface ReviewHistoryItem {
 }
 
 export interface ReviewCase {
+  id?: string;
+  reviewCaseId?: string;
   documentId: string;
   workflowState?: string;
+  sensitivityLevel?: 'low' | 'medium' | 'high' | string;
+  verificationDecision?: string | null;
+  verificationReason?: string | null;
+  attentionSummary?: string;
+  attentionReasons?: string[];
   classificationNeedsReview?: boolean;
+  imageQualityScore?: number | null;
+  imageQualityStatus?: string | null;
+  imageQualityIssues?: ImageQualityIssue[] | null;
+  imageQualityNeedsReview?: boolean;
+  mathValidation?: MathValidationReport | null;
   priority: ReviewPriority;
   flags: ReviewFlag[];
+  allFields?: ReviewFlag[];
+  totalFieldsCount?: number;
   totalFlaggedCount?: number;
+  attentionCount?: number;
   resolvedCount?: number;
   unresolvedCount?: number;
+  canAccept?: boolean;
+  blockingReasons?: string[];
+  validationSummary?: {
+    mandatoryErrors: number;
+    optionalInconsistencies: number;
+    informationalWarnings: number;
+  };
   canFinalizeApproval?: boolean;
   submittedAt: string;
   history: ReviewHistoryItem[];
@@ -359,16 +476,38 @@ export interface ComparisonCandidatesPayload {
   fields: ComparisonFieldDef[];
 }
 
+export type AnalyticsRange = '7d' | '30d' | '90d' | '6m' | 'all';
+
+export interface AnalyticsFilterParams {
+  range?: AnalyticsRange;
+  from?: string;
+  to?: string;
+  type?: DocumentType | '';
+  status?: 'all' | 'verified' | 'pending_review' | 'rejected' | 'failed' | 'processing';
+}
+
+export interface AnalyticsStatusDatum {
+  key: string;
+  name: string;
+  value: number;
+  color: string;
+}
+
 export interface AnalyticsOverview {
   summary: {
     total: number;
     verified: number;
     pendingReview: number;
+    rejected: number;
     failed: number;
+    failedProcessingAttempts: number;
     processing: number;
     successRate: number;
+    acceptedReviews: number;
+    rejectedReviews: number;
   };
   typeDistribution: Array<{ name: string; value: number; color: string }>;
+  statusDistribution: AnalyticsStatusDatum[];
   duplicates: {
     exact: number;
     near: number;
@@ -386,6 +525,7 @@ export interface AnalyticsOverview {
     avgDurationMs: number;
     medianDurationMs: number;
     completedRuns: number;
+    failedRuns: number;
     exportsGenerated: number;
   };
 }
@@ -394,14 +534,59 @@ export interface AnalyticsTrends {
   daily: Array<{ day: string; documents: number; successful: number; flagged: number; failed: number }>;
   monthly: Array<{ month: string; processed: number; successRate: number }>;
   failureTrends: Array<{ month: string; failed: number; flagged: number }>;
+  uploadsOverTime: Array<{
+    period: string;
+    uploaded: number;
+    verified: number;
+    pendingReview: number;
+    rejected: number;
+    failed: number;
+  }>;
+  reviewTrends: Array<{ period: string; accepted: number; rejected: number; total: number }>;
+  processingTrends: Array<{ period: string; succeeded: number; failed: number }>;
   durationByType: Array<{ type: string; seconds: number }>;
   weeklyProcessedTotal: number;
   weeklyVerifiedTotal: number;
 }
 
+export interface SecuritySummaryPayload {
+  supportedFormats: string[];
+  serverMaxUploadMb: number;
+  sessionDuration: string;
+  account: {
+    id: string;
+    fullName: string;
+    email: string;
+    role: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  storage: {
+    documentCount: number;
+    totalBytes: number;
+  };
+  lastLoginAt: string | null;
+  lastPasswordChangedAt: string | null;
+  recentSecurityEvents: Array<{
+    id: string;
+    action: string;
+    title: string;
+    detail: string;
+    createdAt: string;
+  }>;
+}
+
+export interface SensitivityPolicy {
+  low: 'auto_if_valid' | 'human_review';
+  medium: 'auto_if_valid' | 'human_review';
+  high: 'auto_if_valid' | 'human_review';
+}
+
 export interface ProcessingPreferences {
   autoClassify: boolean;
   targetedRetry: boolean;
+  requireSensitiveApproval?: boolean;
+  sensitivityPolicy?: SensitivityPolicy;
   confidenceThreshold: number;
   retryAttempts: number;
   ocrLanguage: string;

@@ -45,7 +45,7 @@ const CATEGORY_RULES: CategoryRuleSet[] = [
     minMatches: 3,
     minStrongMatches: 1,
     rules: [
-      { id: 'cert_title', label: 'Certificate heading', pattern: /\b(certificate\s+of\s+(completion|achievement|participation|attendance|excellence|appreciation|compliance|incorporation|registration|insurance|training)|certifies\s+that|this\s+is\s+to\s+certify|hereby\s+certif(?:y|ies))\b/i, weight: 2.8, strong: true },
+      { id: 'cert_title', label: 'Certificate heading', pattern: /\b(certificate\s+of\s+(completion|achievement|participation|attendance|excellence|appreciation|compliance|incorporation|registration|insurance|training)|bonafide\s+certificate|bona\s+fide\s+certificate|student\s+certificate|conduct\s+certificate|character\s+certificate|transfer\s+certificate|study\s+certificate|school\s+certificate|certifies\s+that|this\s+is\s+to\s+certify|hereby\s+certif(?:y|ies))\b/i, weight: 2.8, strong: true },
       { id: 'cert_word', label: 'Certificate reference', pattern: /\bcertificate\b/i, weight: 1.2 },
       { id: 'cert_number', label: 'Certificate Number', pattern: /\b(certificate|cert|credential|license|licence)\s*(no\.?|number|id|#)\s*[:#-]?\s*[a-z0-9]/i, weight: 2.2, strong: true },
       { id: 'awarded_to', label: 'Recipient Name', pattern: /\b(awarded\s+to|presented\s+to|conferred\s+(upon|to)|recipient\s+name|certificate\s+holder)\b/i, weight: 1.8, strong: true },
@@ -153,9 +153,9 @@ const CATEGORY_RULES: CategoryRuleSet[] = [
     minMatches: 3,
     minStrongMatches: 1,
     rules: [
-      { id: 'form_title', label: 'Form heading', pattern: /\b(application\s+form|registration\s+form|onboarding\s+form|declaration\s+form|mandate\s+form|intake\s+form)\b/i, weight: 2.5, strong: true },
-      { id: 'applicant', label: 'Applicant details', pattern: /\b(applicant\s+name|applicant\s+signature|date\s+of\s+application|form\s*(no\.?|number|id))\b/i, weight: 1.8, strong: true },
-      { id: 'checkboxes', label: 'Form completion cues', pattern: /\b(please\s+tick|check\s+all\s+that\s+apply|fill\s+in\s+block\s+letters|office\s+use\s+only|i\s+hereby\s+declare)\b/i, weight: 1.6 },
+      { id: 'form_title', label: 'Form heading', pattern: /\b(application\s+form|registration\s+form|onboarding\s+form|declaration\s+form|mandate\s+form|intake\s+form|permission\s+letter|on[\s-]?duty\s+(?:letter|form|request)|leave\s+(?:letter|application|request)|attendance\s+request)\b/i, weight: 2.5, strong: true },
+      { id: 'applicant', label: 'Applicant details', pattern: /\b(applicant\s+name|applicant\s+signature|date\s+of\s+application|form\s*(no\.?|number|id)|respected\s+(?:sir|madam|hod|principal)|head\s+of\s+the\s+department)\b/i, weight: 1.8, strong: true },
+      { id: 'checkboxes', label: 'Form completion cues', pattern: /\b(please\s+tick|check\s+all\s+that\s+apply|fill\s+in\s+block\s+letters|office\s+use\s+only|i\s+hereby\s+declare|grant\s+(?:us|me)\s+(?:on[\s-]?duty|od|permission|leave)|kindly\s+approve)\b/i, weight: 1.6 },
     ],
   },
 ];

@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
 import { defaultSettings, mergeSettings, type AppSettingsShape } from '../config/defaultSettings.js';
 import { isGeminiConfigured, getGeminiModel, getGeminiFallbackModel } from './gemini.service.js';
@@ -79,5 +80,63 @@ export function getAiStatus() {
     message: isGeminiConfigured()
       ? `Connected to ${primary}${fallback ? ` (fallback: ${fallback})` : ''}. The API key is stored on the server and is never sent to the browser.`
       : 'GEMINI_API_KEY is not set on the server. Add it to backend/.env and restart the backend.',
+  };
+}
+
+/** Non-secret workspace, upload, and account security summary for the Settings page. */
+export async function getSecuritySummary(userId: string) {
+  const [user, docStats, lastLogin, lastPasswordChange, recentEvents] = await Promise.all([
+    prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, email: true, fullName: true, role: true, createdAt: true, updatedAt: true },
+    }),
+    prisma.document.aggregate({
+      where: { userId },
+      _count: { _all: true },
+      _sum: { sizeBytes: true },
+    }),
+    prisma.auditLog.findFirst({
+      where: { userId, action: 'auth.login' },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    }),
+    prisma.auditLog.findFirst({
+      where: { userId, action: 'auth.password_changed' },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    }),
+    prisma.auditLog.findMany({
+      where: { userId, action: { startsWith: 'auth.' } },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+      select: { id: true, action: true, title: true, detail: true, createdAt: true },
+    }),
+  ]);
+
+  return {
+    supportedFormats: ['PDF', 'DOCX', 'PNG', 'JPG', 'JPEG'],
+    serverMaxUploadMb: env.MAX_UPLOAD_SIZE_MB,
+    sessionDuration: env.JWT_EXPIRES_IN,
+    account: {
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      role: user.role,
+      createdAt: user.createdAt.toISOString(),
+      updatedAt: user.updatedAt.toISOString(),
+    },
+    storage: {
+      documentCount: docStats._count._all,
+      totalBytes: docStats._sum.sizeBytes ?? 0,
+    },
+    lastLoginAt: lastLogin?.createdAt.toISOString() ?? null,
+    lastPasswordChangedAt: lastPasswordChange?.createdAt.toISOString() ?? null,
+    recentSecurityEvents: recentEvents.map((event) => ({
+      id: event.id,
+      action: event.action,
+      title: event.title,
+      detail: event.detail,
+      createdAt: event.createdAt.toISOString(),
+    })),
   };
 }

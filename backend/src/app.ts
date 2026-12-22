@@ -28,7 +28,8 @@ export function createApp() {
     origin: allowedOrigins,
     credentials: false,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Range', 'If-None-Match'],
+    exposedHeaders: ['Content-Range', 'Accept-Ranges', 'Content-Length', 'ETag', 'Content-Disposition'],
     optionsSuccessStatus: 204,
   };
   app.use(cors(corsOptions));

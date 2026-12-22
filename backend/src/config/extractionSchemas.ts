@@ -41,9 +41,13 @@ export const EXTRACTION_SCHEMAS: Record<DocumentTypeName, FieldDefinition[]> = {
     { key: 'vendor_tax_id', label: 'Vendor tax ID / GSTIN', group: 'Parties', type: 'tax_id', description: 'Tax registration number (GSTIN/VAT/EIN) of the seller.', required: false },
     { key: 'buyer_name', label: 'Customer / Billed to', group: 'Parties', type: 'string', description: 'Name of the buyer or customer.', required: true },
     { key: 'currency', label: 'Currency', group: 'Amounts', type: 'string', description: 'Currency code or symbol (for example INR, USD, EUR).', required: false },
-    { key: 'subtotal', label: 'Subtotal', group: 'Amounts', type: 'currency', description: 'Total before tax.', required: false },
+    { key: 'quantity', label: 'Quantity', group: 'Amounts', type: 'number', description: 'Item quantity when shown as a single summary value.', required: false },
+    { key: 'unit_price', label: 'Unit price', group: 'Amounts', type: 'currency', description: 'Price per unit when shown as a single summary value.', required: false },
+    { key: 'discount', label: 'Discount', group: 'Amounts', type: 'currency', description: 'Total discount amount deducted on the invoice, if any.', required: false },
+    { key: 'subtotal', label: 'Subtotal', group: 'Amounts', type: 'currency', description: 'Total before tax and discount.', required: false },
+    { key: 'tax_percent', label: 'Tax percentage', group: 'Amounts', type: 'percent', description: 'Applicable tax rate percentage (for example 18% GST).', required: false },
     { key: 'tax_amount', label: 'Tax amount', group: 'Amounts', type: 'currency', description: 'Total tax amount (GST/VAT/Sales tax).', required: false },
-    { key: 'total_amount', label: 'Total due', group: 'Amounts', type: 'currency', description: 'Grand total payable.', required: true },
+    { key: 'total_amount', label: 'Grand total', group: 'Amounts', type: 'currency', description: 'Grand total payable.', required: true },
   ],
   Receipt: [
     { key: 'receipt_number', label: 'Receipt number', group: 'Receipt details', type: 'string', description: 'Receipt or transaction identifier.', required: false },
@@ -165,3 +169,187 @@ export const AMOUNT_FIELD_KEYS = ['total_amount', 'declared_value', 'total_value
 
 /** Fields that hold a tax registration number. */
 export const TAX_FIELD_KEYS = ['vendor_tax_id', 'tax_id'];
+
+/** Sensitive or financially critical keys that always warrant strict confidence thresholds. */
+export const SENSITIVE_OR_CRITICAL_KEYS = new Set([
+  'vendor_tax_id',
+  'tax_id',
+  'total_amount',
+  'subtotal',
+  'tax_amount',
+  'tax_percent',
+  'discount',
+  'unit_price',
+  'quantity',
+  'declared_value',
+  'total_value',
+  'closing_balance',
+  'opening_balance',
+  'account_number',
+  'document_number',
+  'date_of_birth',
+  'invoice_number',
+  'certificate_number',
+  'issuing_authority',
+  'po_number',
+]);
+
+/** Sensitivity tier for automatic vs. authorized human verification routing. */
+export type SensitivityLevel = 'low' | 'medium' | 'high';
+
+export type SensitivityAction = 'auto_if_valid' | 'human_review';
+
+export interface SensitivityPolicy {
+  low: SensitivityAction;
+  medium: SensitivityAction;
+  high: SensitivityAction;
+}
+
+export const DEFAULT_SENSITIVITY_POLICY: SensitivityPolicy = {
+  low: 'auto_if_valid',
+  medium: 'auto_if_valid',
+  high: 'human_review',
+};
+
+const SENSITIVITY_RANK: Record<SensitivityLevel, number> = {
+  low: 0,
+  medium: 1,
+  high: 2,
+};
+
+/** Baseline sensitivity classification by document type. */
+export const DOCUMENT_SENSITIVITY: Record<DocumentTypeName, SensitivityLevel> = {
+  'Identity Document': 'high',
+  'Bank Statement': 'high',
+  Invoice: 'medium',
+  Contract: 'medium',
+  'Purchase Order': 'medium',
+  Form: 'medium',
+  Report: 'medium',
+  Certificate: 'low',
+  Receipt: 'low',
+  'Resume / CV': 'low',
+  Other: 'low',
+};
+
+/** High-sensitivity keys requiring authorized approval under high-sensitivity policy.
+ *  Ordinary personal details (holder_name, candidate_name, contact_email, phone, location)
+ *  are intentionally NOT classified as high sensitivity. */
+export const SENSITIVE_AUTH_KEYS = new Set(['account_number', 'date_of_birth']);
+
+/** Medium-sensitivity financially or legally critical fields. */
+export const MEDIUM_SENSITIVITY_KEYS = new Set([
+  'vendor_tax_id',
+  'tax_id',
+  'total_amount',
+  'subtotal',
+  'tax_amount',
+  'tax_percent',
+  'discount',
+  'unit_price',
+  'quantity',
+  'declared_value',
+  'total_value',
+  'closing_balance',
+  'opening_balance',
+  'invoice_number',
+  'po_number',
+  'certificate_number',
+  'issuing_authority',
+]);
+
+export function fieldSensitivityLevel(documentType: string, fieldKey: string): SensitivityLevel {
+  if (SENSITIVE_AUTH_KEYS.has(fieldKey)) return 'high';
+  if (documentType === 'Identity Document' && fieldKey === 'document_number') return 'high';
+  if (MEDIUM_SENSITIVITY_KEYS.has(fieldKey)) return 'medium';
+  return 'low';
+}
+
+export function documentSensitivityLevel(
+  documentType: string,
+  populatedFieldKeys: string[] = [],
+): SensitivityLevel {
+  let highest: SensitivityLevel = isDocumentType(documentType)
+    ? DOCUMENT_SENSITIVITY[documentType]
+    : 'low';
+  for (const key of populatedFieldKeys) {
+    const level = fieldSensitivityLevel(documentType, key);
+    if (SENSITIVITY_RANK[level] > SENSITIVITY_RANK[highest]) {
+      highest = level;
+    }
+  }
+  return highest;
+}
+
+export function requiresSensitiveAuthorization(documentType: string, fieldKey: string): boolean {
+  return fieldSensitivityLevel(documentType, fieldKey) === 'high';
+}
+
+export function requiresSensitivityPolicyApproval(
+  level: SensitivityLevel,
+  policy: SensitivityPolicy,
+): boolean {
+  return policy[level] === 'human_review';
+}
+
+export interface DocumentContextMeta {
+  name?: string | null;
+  classificationReason?: string | null;
+  textContent?: string | null;
+  summary?: string | null;
+  fields?: Array<{ key: string; value: string | null }>;
+}
+
+const EDUCATIONAL_DOC_PATTERN =
+  /\b(on[\s-]?duty|od\s+letter|od\s+permission|od\s+request|bonafide|bona\s+fide|student\s+certificate|school\s+certificate|college\s+certificate|study\s+certificate|conduct\s+certificate|character\s+certificate|transfer\s+certificate|migration\s+certificate|permission\s+letter|leave\s+letter|leave\s+request|event\s+permission|attendance\s+(?:letter|certificate|request|record|sheet|shortage)|shortage\s+of\s+attendance|head\s+of\s+the\s+department|h\.?o\.?d\.?|principal|vice\s+principal|dean|college\s+of\s+engineering|arts\s+and\s+science|university|polytechnic|high\s+school|secondary\s+school|institute\s+of\s+technology|department\s+of|semester)\b/i;
+
+/**
+ * Detect legitimate college, school, or educational institution letters/certificates
+ * (e.g. OD letters, bonafide certificates, student/school certificates, permission letters,
+ * attendance documents). Does not weaken Invoice, Bank Statement, or Identity Document rules.
+ */
+export function isEducationalInstitutionDocument(
+  documentType: string,
+  context?: DocumentContextMeta,
+): boolean {
+  if (documentType !== 'Form' && documentType !== 'Certificate' && documentType !== 'Other') {
+    return false;
+  }
+  const parts: string[] = [];
+  if (context?.name) parts.push(context.name);
+  if (context?.classificationReason) parts.push(context.classificationReason);
+  if (context?.summary) parts.push(context.summary);
+  if (context?.textContent) parts.push(context.textContent.slice(0, 4000));
+  if (context?.fields) {
+    for (const f of context.fields) {
+      if (f.value) parts.push(f.value);
+    }
+  }
+  const combined = parts.join(' ').trim();
+  if (!combined) return false;
+  return EDUCATIONAL_DOC_PATTERN.test(combined);
+}
+
+/**
+ * Evaluate whether a schema field is mandatory for the specific document.
+ * Educational letters/permission forms often lack a printed form_number, and
+ * bonafide/student/school certificates often lack a credential certificate_number;
+ * core identity & date fields (applicant_name, holder_name, issue_date) remain required.
+ */
+export function isFieldRequiredForDocument(
+  documentType: string,
+  def: FieldDefinition,
+  context?: DocumentContextMeta,
+): boolean {
+  if (!def.required) return false;
+  if (isEducationalInstitutionDocument(documentType, context)) {
+    if (documentType === 'Form' && def.key === 'form_number') return false;
+    if (documentType === 'Certificate' && def.key === 'certificate_number') return false;
+  }
+  return true;
+}
+
+/** Determine whether a field requires the strict confidence threshold (risk-based review). */
+export function isCriticalOrSensitiveField(def: FieldDefinition): boolean {
+  return def.required || def.type === 'tax_id' || def.type === 'currency' || SENSITIVE_OR_CRITICAL_KEYS.has(def.key);
+}

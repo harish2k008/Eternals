@@ -1,4 +1,4 @@
-import type { AiStatusPayload, AppSettings } from '../types';
+import type { AiStatusPayload, AppSettings, SecuritySummaryPayload } from '../types';
 import { apiClient } from './http';
 
 export const settingsService = {
@@ -12,5 +12,9 @@ export const settingsService = {
 
   getAiStatus(): Promise<AiStatusPayload> {
     return apiClient.get<AiStatusPayload>('/settings/ai-status');
+  },
+
+  getSecuritySummary(): Promise<SecuritySummaryPayload> {
+    return apiClient.get<SecuritySummaryPayload>('/settings/security-summary');
   },
 };

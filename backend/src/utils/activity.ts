@@ -21,6 +21,8 @@ export interface ActivityInput {
   detail: string;
   metadata?: unknown;
   ip?: string;
+  readAt?: Date | null;
+  dismissedAt?: Date | null;
 }
 
 /** Write an activity feed entry and its matching audit log inside the current transaction. */
@@ -39,6 +41,8 @@ export async function recordActivity(db: Db, input: ActivityInput) {
       title,
       detail,
       metadata,
+      ...(input.readAt !== undefined ? { readAt: input.readAt } : {}),
+      ...(input.dismissedAt !== undefined ? { dismissedAt: input.dismissedAt } : {}),
     },
   });
   await db.auditLog.create({
@@ -51,6 +55,35 @@ export async function recordActivity(db: Db, input: ActivityInput) {
       metadata,
       ip: input.ip,
     },
+  });
+}
+
+/** Mark pending review/action notifications for a document as read and dismissed in PostgreSQL. */
+export async function dismissPendingReviewNotifications(
+  db: Db,
+  userId: string,
+  documentId: string,
+  now = new Date(),
+) {
+  await db.activity.updateMany({
+    where: {
+      userId,
+      documentId,
+      dismissedAt: null,
+      OR: [
+        { kind: 'review' },
+        {
+          title: {
+            in: [
+              'Processing completed · awaiting review',
+              'Classification needs confirmation',
+              'Final verification failed',
+            ],
+          },
+        },
+      ],
+    },
+    data: { readAt: now, dismissedAt: now },
   });
 }
 

@@ -1,4 +1,8 @@
-import type { DocumentTypeName } from './extractionSchemas.js';
+import {
+  DEFAULT_SENSITIVITY_POLICY,
+  type DocumentTypeName,
+  type SensitivityPolicy,
+} from './extractionSchemas.js';
 
 export interface AppSettingsShape {
   profile: {
@@ -12,6 +16,8 @@ export interface AppSettingsShape {
   processing: {
     autoClassify: boolean;
     targetedRetry: boolean;
+    requireSensitiveApproval: boolean;
+    sensitivityPolicy: SensitivityPolicy;
     confidenceThreshold: number;
     retryAttempts: number;
     ocrLanguage: string;
@@ -56,6 +62,8 @@ export function defaultSettings(user: { fullName: string; email: string; role: s
     processing: {
       autoClassify: true,
       targetedRetry: true,
+      requireSensitiveApproval: true,
+      sensitivityPolicy: { ...DEFAULT_SENSITIVITY_POLICY },
       confidenceThreshold: 92,
       retryAttempts: 2,
       ocrLanguage: 'English (US)',
@@ -98,7 +106,14 @@ export function defaultSettings(user: { fullName: string; email: string; role: s
 export function mergeSettings(base: AppSettingsShape, patch: Partial<AppSettingsShape>): AppSettingsShape {
   return {
     profile: { ...base.profile, ...(patch.profile ?? {}) },
-    processing: { ...base.processing, ...(patch.processing ?? {}) },
+    processing: {
+      ...base.processing,
+      ...(patch.processing ?? {}),
+      sensitivityPolicy: {
+        ...base.processing.sensitivityPolicy,
+        ...(patch.processing?.sensitivityPolicy ?? {}),
+      },
+    },
     documents: {
       ...base.documents,
       ...(patch.documents ?? {}),

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/services/gemini.service.js', () => ({
   classifyDocument: vi.fn(),
   extractDocument: vi.fn(),
+  transcribeDocumentImage: vi.fn(async () => ({ containsHandwriting: false, transcribedText: null, handwritingUncertainty: [] })),
   isGeminiConfigured: vi.fn(() => true),
   getGeminiModel: vi.fn(() => 'gemini-test-model'),
   getGeminiFallbackModel: vi.fn(() => 'gemini-fallback-test-model'),
@@ -168,7 +169,7 @@ describe('file upload validation and processing', () => {
     const extraction = await request(app).get(`/api/documents/${document.id}/extraction`).set(auth(token));
     expect(extraction.status).toBe(200);
     expect(extraction.body.ready).toBe(true);
-    expect(extraction.body.fields).toHaveLength(11);
+    expect(extraction.body.fields).toHaveLength(15);
     expect(extraction.body.flaggedCount).toBe(0);
     expect(extraction.body.averageConfidence).toBeGreaterThan(90);
     const invoiceNumber = extraction.body.fields.find((field: { id: string }) => field.id === 'invoice_number');

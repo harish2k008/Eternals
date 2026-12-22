@@ -74,6 +74,18 @@ const classifySchema = z.object({
   reasoning: z.string().default(''),
 });
 
+const lineItemSchema = z.object({
+  description: z.string().default('Item'),
+  quantity: z.coerce.number().finite().nullable().optional(),
+  unitPrice: z.coerce.number().finite().nullable().optional(),
+  taxPercent: z.coerce.number().finite().nullable().optional(),
+  taxAmount: z.coerce.number().finite().nullable().optional(),
+  discount: z.coerce.number().finite().nullable().optional(),
+  lineTotal: z.coerce.number().finite().nullable().optional(),
+  confidence: z.coerce.number().min(0).max(100).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+});
+
 const extractionSchema = z.object({
   fields: z
     .array(
@@ -85,6 +97,12 @@ const extractionSchema = z.object({
         page: z.coerce.number().int().min(1).default(1),
       }),
     )
+    .default([]),
+  lineItems: z.array(lineItemSchema).default([]),
+  containsHandwriting: z.boolean().default(false),
+  transcribedText: z.string().nullable().optional(),
+  handwritingUncertainty: z
+    .array(z.object({ excerpt: z.string(), reason: z.string() }))
     .default([]),
   missingFields: z.array(z.string()).default([]),
   suspiciousValues: z
@@ -485,20 +503,20 @@ async function generateJson<T>(options: {
   );
 }
 
-const CLASSIFY_SYSTEM = `You classify business and personal documents for a document intelligence platform.
-Inspect the ACTUAL document content carefully (never guess only from filename).
+const CLASSIFY_SYSTEM = `You classify business, educational, and personal documents for a document intelligence platform.
+Inspect the ACTUAL document content carefully (including handwritten English text in attached photos/scans — never rely solely on OCR text or filename).
 Choose exactly one documentType from:
 - Invoice: bills, tax invoices, commercial invoices, credit notes, payment requests (look for Invoice Number, Bill To, Ship To, Subtotal, Tax/GST/VAT, Total Due, Due Date, Payment Terms, Vendor Info). Do NOT classify as Invoice merely because an amount appears.
 - Receipt: payment receipts, sales receipts, proof of payment showing Amount Paid, Receipt Number, Payment Method, thank you for payment.
-- Certificate: certificates of completion/achievement/compliance/incorporation/registration/insurance (look for Certificate title, Certificate Number, Issuing Organization, Recipient/Holder Name, Date of Issue, Expiry Date, Qualification/Course, Authorized Signature). Do NOT classify as Certificate merely because a person's name appears.
+- Certificate: certificates of completion/achievement/compliance/incorporation/registration/insurance, bonafide/student/school/conduct certificates (look for Certificate title, Issuing Organization, Recipient/Holder Name, Date of Issue, Qualification/Course, Authorized Signature). Do NOT classify as Certificate merely because a person's name appears.
 - Identity Document: passports, driver licenses, national ID cards, Aadhaar, PAN, containing DOB, nationality, ID number, issuing authority.
 - Contract: agreements, MSAs, NDAs, leases, employment contracts containing clauses like governing law, termination, confidentiality, effective date, parties.
 - Purchase Order: purchase orders requesting goods/services with PO Number, order/delivery date, buyer, vendor, line items.
 - Bank Statement: bank/account statements with account number, statement period, opening/closing balance, debits/credits.
 - Resume / CV: resumes or CVs with work experience, education, skills, projects.
-- Form: structured application, onboarding, registration, mandate, or declaration forms.
+- Form: structured application, onboarding, registration, mandate, declaration forms, and handwritten permission/on-duty (OD)/leave request letters.
 - Report: analytical statements, audits, financial/status/performance reports with executive summary, findings, reporting period.
-- Other: documents that genuinely do not fit any category above.
+- Other: handwritten notes, memos, letters, or documents that genuinely do not fit any category above.
 
 Extract the vendor or issuing organisation, the document number (invoice/certificate/PO/ID/reference number), a one sentence summary, and concise reasoning citing the specific indicators observed in the document content.
 If a value is not clearly present in the document, return null. Never invent information.
@@ -580,14 +598,109 @@ export async function classifyDocument(input: {
   };
 }
 
-const EXTRACTION_SYSTEM = `You are a precise document data extraction engine.
+const EXTRACTION_SYSTEM = `You are a precise document data extraction and handwriting recognition engine.
 Extract ONLY the requested fields from the document. Follow these strict rules:
 1. Never invent, guess, calculate or complete missing values. If a field is not present in the document, return value: null and include its key in missingFields.
 2. Copy values as written in the document. Keep currency symbols, commas and date formats as shown.
 3. evidence must be a short verbatim quote from the document that supports the value (or null if the value is null).
 4. confidence is a percentage number from 0 to 100 (e.g. 95, NOT 0.95) reflecting how certain the value is read from the document.
 5. Report inconsistent, contradictory or suspicious values in suspiciousValues with the field key and a short issue description.
-6. page is the 1-based page number where the value appears (use 1 if unknown).`;
+6. page is the 1-based page number where the value appears (use 1 if unknown).
+7. For photographs or scanned images containing handwritten or mixed printed + handwritten English text:
+   - Read the attached image directly instead of relying solely on any provided OCR text layer.
+   - Set containsHandwriting to true when any meaningful text is handwritten.
+   - Transcribe the readable text faithfully into transcribedText, preserving line breaks, paragraph structure, original wording, spelling, names, dates, addresses, registration/ID numbers, subject/title, and main content.
+   - Ignore decorative marks, borders, signatures, and stray strokes (do NOT turn them into random characters or symbols).
+   - Mark any illegible or unclear handwritten word explicitly as [Unclear] — NEVER invent or guess missing words.
+   - Record each uncertain or unreadable handwritten span in handwritingUncertainty with its excerpt and reason.
+   - Lower field confidence honestly when handwriting is ambiguous or partially illegible.`;
+
+const HANDWRITING_TRANSCRIBE_SYSTEM = `You are an expert English handwriting recognition and document transcription engine.
+Read the attached image or scanned document directly and transcribe its actual written content faithfully.
+
+Strict rules:
+1. Recognize handwritten English words, numbers, dates, names, addresses, registration/ID numbers, subjects, headings, and full paragraphs.
+2. Support mixed printed and handwritten content — keep both accurately separated with original line breaks and paragraph structure.
+3. Preserve the original wording and spelling as accurately as possible. Do NOT summarize, paraphrase, or invent missing words.
+4. Ignore decorative marks, borders, lines, checkboxes, stamps without legible text, signatures, and stray pen strokes. Never emit meaningless symbol strings like "&/ § i § & b".
+5. Whenever a word or phrase genuinely cannot be read reliably, write [Unclear] in its place and add an entry to handwritingUncertainty with the excerpt and concise reason.
+6. Set containsHandwriting to true if any meaningful portion of the document is handwritten.
+7. If the entire image is blank or completely illegible, return transcribedText: null and explain why in handwritingUncertainty.`;
+
+const transcribeSchema = z.object({
+  containsHandwriting: z.boolean().default(false),
+  transcribedText: z.string().nullable().optional(),
+  handwritingUncertainty: z
+    .array(z.object({ excerpt: z.string(), reason: z.string() }))
+    .default([]),
+});
+
+export interface HandwritingTranscriptionResult {
+  containsHandwriting: boolean;
+  transcribedText: string | null;
+  handwritingUncertainty: Array<{ excerpt: string; reason: string }>;
+  meta?: GeminiExecutionMeta;
+}
+
+/**
+ * Dedicated Gemini Vision handwriting recognition pass.
+ * Sends ONLY the image bytes (never noisy Tesseract OCR text) so printed-text OCR
+ * errors cannot bias or pollute handwriting recognition.
+ */
+export async function transcribeDocumentImage(input: {
+  attachment: VisionAttachment;
+  onRetry?: (event: RetryEvent) => void;
+}): Promise<HandwritingTranscriptionResult> {
+  validateAttachment(input.attachment);
+  const { data: raw, meta } = await generateJson<unknown>({
+    parts: [
+      {
+        text: 'Transcribe all readable printed and handwritten English text from this document image verbatim. Preserve paragraphs and line breaks. Mark illegible words as [Unclear]. Ignore signatures and stray marks.',
+      },
+      {
+        inlineData: { mimeType: input.attachment.mimeType, data: input.attachment.dataBase64 },
+      },
+    ],
+    systemInstruction: HANDWRITING_TRANSCRIBE_SYSTEM,
+    onRetry: input.onRetry,
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        containsHandwriting: { type: Type.BOOLEAN },
+        transcribedText: { type: Type.STRING, nullable: true },
+        handwritingUncertainty: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              excerpt: { type: Type.STRING },
+              reason: { type: Type.STRING },
+            },
+            required: ['excerpt', 'reason'],
+            propertyOrdering: ['excerpt', 'reason'],
+          },
+        },
+      },
+      required: ['containsHandwriting', 'transcribedText', 'handwritingUncertainty'],
+      propertyOrdering: ['containsHandwriting', 'transcribedText', 'handwritingUncertainty'],
+    },
+  });
+
+  const parsed = transcribeSchema.parse(raw);
+  return {
+    containsHandwriting: Boolean(parsed.containsHandwriting),
+    transcribedText: parsed.transcribedText
+      ? cleanDbString(parsed.transcribedText).trim().slice(0, 40_000) || null
+      : null,
+    handwritingUncertainty: (parsed.handwritingUncertainty ?? [])
+      .filter((item) => item.excerpt?.trim() || item.reason?.trim())
+      .map((item) => ({
+        excerpt: cleanDbString(item.excerpt || '[Unclear]').slice(0, 240),
+        reason: cleanDbString(item.reason || 'Handwriting could not be read reliably.').slice(0, 300),
+      })),
+    meta,
+  };
+}
 
 export async function extractDocument(input: {
   documentType: string;
@@ -629,9 +742,13 @@ export async function extractDocument(input: {
 
   const allowedKeys = new Set(defs.map((def) => def.key));
   const todayIso = new Date().toISOString().slice(0, 10);
+  const isInvoice = input.documentType === 'Invoice';
+  const invoiceInstruction = isInvoice
+    ? '\n7. For Invoice documents, also extract every line item row into lineItems (description, quantity, unitPrice, taxPercent, taxAmount, discount, lineTotal, confidence, page) as printed. Do not invent missing numbers or calculate values.'
+    : '';
   const { data: raw, meta } = await generateJson<unknown>({
     parts,
-    systemInstruction: `${EXTRACTION_SYSTEM}\n\nToday's date (UTC) is ${todayIso}. Use this date when evaluating whether a date is in the past or future.`,
+    systemInstruction: `${EXTRACTION_SYSTEM}${invoiceInstruction}\n\nToday's date (UTC) is ${todayIso}. Use this date when evaluating whether a date is in the past or future.`,
     onRetry: input.onRetry,
     responseSchema: {
       type: Type.OBJECT,
@@ -643,6 +760,42 @@ export async function extractDocument(input: {
             properties,
             required: ['key', 'value', 'confidence'],
             propertyOrdering: ['key', 'value', 'confidence', 'evidence', 'page'],
+          },
+        },
+        ...(isInvoice
+          ? {
+              lineItems: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    description: { type: Type.STRING },
+                    quantity: { type: Type.NUMBER, nullable: true },
+                    unitPrice: { type: Type.NUMBER, nullable: true },
+                    taxPercent: { type: Type.NUMBER, nullable: true },
+                    taxAmount: { type: Type.NUMBER, nullable: true },
+                    discount: { type: Type.NUMBER, nullable: true },
+                    lineTotal: { type: Type.NUMBER, nullable: true },
+                    confidence: { type: Type.NUMBER },
+                    page: { type: Type.INTEGER },
+                  },
+                  required: ['description'],
+                },
+              },
+            }
+          : {}),
+        containsHandwriting: { type: Type.BOOLEAN },
+        transcribedText: { type: Type.STRING, nullable: true },
+        handwritingUncertainty: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              excerpt: { type: Type.STRING },
+              reason: { type: Type.STRING },
+            },
+            required: ['excerpt', 'reason'],
+            propertyOrdering: ['excerpt', 'reason'],
           },
         },
         missingFields: { type: Type.ARRAY, items: { type: Type.STRING } },
@@ -661,7 +814,16 @@ export async function extractDocument(input: {
         summary: { type: Type.STRING },
       },
       required: ['fields', 'missingFields', 'suspiciousValues', 'summary'],
-      propertyOrdering: ['fields', 'missingFields', 'suspiciousValues', 'summary'],
+      propertyOrdering: [
+        'fields',
+        ...(isInvoice ? ['lineItems'] : []),
+        'containsHandwriting',
+        'transcribedText',
+        'handwritingUncertainty',
+        'missingFields',
+        'suspiciousValues',
+        'summary',
+      ],
     },
   });
 
@@ -715,8 +877,34 @@ export async function extractDocument(input: {
     ]),
   );
 
+  const lineItems = (parsed.lineItems ?? []).map((item) => ({
+    description: cleanDbString(item.description || 'Item').slice(0, 300),
+    quantity: item.quantity ?? null,
+    unitPrice: item.unitPrice ?? null,
+    taxPercent: item.taxPercent ?? null,
+    taxAmount: item.taxAmount ?? null,
+    discount: item.discount ?? null,
+    lineTotal: item.lineTotal ?? null,
+    confidence: item.confidence !== undefined ? Math.round(Math.min(100, Math.max(0, item.confidence)) * 10) / 10 : undefined,
+    page: item.page ?? 1,
+  }));
+
+  const transcribedText = parsed.transcribedText
+    ? cleanDbString(parsed.transcribedText).trim().slice(0, 40_000) || null
+    : null;
+  const handwritingUncertainty = (parsed.handwritingUncertainty ?? [])
+    .filter((item) => item.excerpt?.trim() || item.reason?.trim())
+    .map((item) => ({
+      excerpt: cleanDbString(item.excerpt || '[unreadable]').slice(0, 240),
+      reason: cleanDbString(item.reason || 'Handwriting could not be read reliably.').slice(0, 300),
+    }));
+
   return {
     fields,
+    lineItems,
+    containsHandwriting: Boolean(parsed.containsHandwriting),
+    transcribedText,
+    handwritingUncertainty,
     missingFields,
     suspiciousValues: parsed.suspiciousValues
       .filter((item) => allowedKeys.has(item.field))

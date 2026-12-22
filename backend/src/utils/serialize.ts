@@ -1,5 +1,13 @@
 import type { Document, ExtractedField } from '@prisma/client';
 import { DOCUMENT_TYPES, isDocumentType, type DocumentTypeName } from '../config/extractionSchemas.js';
+import {
+  isSensitiveIdentifierField,
+  maskDocumentNumber,
+  maskSensitiveFieldValue,
+  maskSensitiveText,
+  sanitizeLogMeta,
+  type MaskContext,
+} from './masking.js';
 import type { FrontendDocumentStatus, FrontendFieldStatus, VerificationStatus } from '../types/index.js';
 
 export type DocumentType = DocumentTypeName;
@@ -59,6 +67,14 @@ export interface SerializedDocument {
   finalVerifiedAt?: string | null;
   mimeType: string;
   extension: string;
+  imageQualityScore?: number | null;
+  imageQualityStatus?: string | null;
+  imageQualityIssues?: unknown[] | null;
+  imageQualityNeedsReview?: boolean;
+  humanReviewRequired?: boolean;
+  sensitivityLevel?: string;
+  verificationDecision?: string | null;
+  verificationReason?: string | null;
   createdAt: string;
   updatedAt: string;
   errorMessage?: string | null;
@@ -79,17 +95,22 @@ export function serializeDocument(doc: Document, uploadedBy: string): Serialized
       doc.classificationConfidence !== null && doc.classificationConfidence !== undefined
         ? Math.round(doc.classificationConfidence * 10) / 10
         : null,
-    classificationReason: doc.classificationReason ?? null,
+    classificationReason: doc.classificationReason
+      ? maskSensitiveText(doc.classificationReason, { documentType: doc.documentType, documentName: doc.name })
+      : null,
     classificationSource: doc.classificationSource ?? null,
     classificationNeedsReview: doc.classificationNeedsReview ?? false,
     classificationMeta:
       doc.classificationMeta && typeof doc.classificationMeta === 'object'
-        ? (doc.classificationMeta as Record<string, unknown>)
+        ? (sanitizeLogMeta(doc.classificationMeta) as Record<string, unknown>)
         : null,
     source: doc.source,
     uploadedBy,
     vendor: doc.vendor ?? undefined,
-    documentNumber: doc.documentNumber ?? undefined,
+    documentNumber: maskDocumentNumber(doc.documentType, doc.documentNumber, {
+      documentType: doc.documentType,
+      documentName: doc.name,
+    }),
     amount: doc.amount ?? undefined,
     rawStatus: doc.status,
     workflowState: doc.workflowState,
@@ -98,26 +119,50 @@ export function serializeDocument(doc: Document, uploadedBy: string): Serialized
     finalVerifiedAt: doc.finalVerifiedAt?.toISOString() ?? null,
     mimeType: doc.mimeType,
     extension: doc.extension,
+    imageQualityScore: doc.imageQualityScore ?? null,
+    imageQualityStatus: doc.imageQualityStatus ?? null,
+    imageQualityIssues: Array.isArray(doc.imageQualityIssues) ? (doc.imageQualityIssues as unknown[]) : null,
+    imageQualityNeedsReview: doc.imageQualityNeedsReview ?? false,
+    humanReviewRequired: doc.humanReviewRequired ?? false,
+    sensitivityLevel: doc.sensitivityLevel ?? 'low',
+    verificationDecision: doc.verificationDecision ?? null,
+    verificationReason: doc.verificationReason
+      ? maskSensitiveText(doc.verificationReason, { documentType: doc.documentType, documentName: doc.name })
+      : null,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
-    errorMessage: doc.errorMessage,
+    errorMessage: doc.errorMessage
+      ? maskSensitiveText(doc.errorMessage, { documentType: doc.documentType, documentName: doc.name })
+      : null,
   };
 }
 
-export function serializeField(field: ExtractedField) {
+export function serializeField(field: ExtractedField, maskCtx?: MaskContext) {
+  const maskedValue = maskSensitiveFieldValue(
+    field.fieldKey,
+    field.value,
+    maskCtx?.documentType,
+    maskCtx,
+  );
+  const maskedOriginal = field.originalValue
+    ? maskSensitiveFieldValue(field.fieldKey, field.originalValue, maskCtx?.documentType, maskCtx) ?? undefined
+    : undefined;
+  const maskedSuggested = field.suggestedValue
+    ? maskSensitiveFieldValue(field.fieldKey, field.suggestedValue, maskCtx?.documentType, maskCtx) ?? undefined
+    : undefined;
   return {
     id: field.fieldKey,
     fieldKey: field.fieldKey,
     group: field.groupName,
     label: field.label,
-    value: field.value ?? '',
-    originalValue: field.originalValue ?? undefined,
+    value: maskedValue ?? '',
+    originalValue: maskedOriginal,
     confidence: Math.round(field.confidence * 10) / 10,
     status: mapFieldStatus(field.status),
     regionId: field.regionId,
-    suggestedValue: field.suggestedValue ?? undefined,
-    note: field.note ?? undefined,
-    evidence: field.evidence ?? undefined,
+    suggestedValue: maskedSuggested,
+    note: field.note ? maskSensitiveText(field.note, maskCtx) : undefined,
+    evidence: field.evidence ? maskSensitiveText(field.evidence, maskCtx) : undefined,
     page: field.page,
     correctedBy: field.correctedBy ?? undefined,
     correctedAt: field.correctedAt?.toISOString() ?? undefined,
@@ -126,6 +171,7 @@ export function serializeField(field: ExtractedField) {
     reviewedBy: field.reviewedBy ?? undefined,
     reviewedByName: field.reviewedByName ?? undefined,
     reviewedAt: field.reviewedAt?.toISOString() ?? undefined,
-    correctionReason: field.correctionReason ?? undefined,
+    correctionReason: field.correctionReason ? maskSensitiveText(field.correctionReason, maskCtx) : undefined,
+    isMasked: isSensitiveIdentifierField(field.fieldKey, maskCtx?.documentType, maskCtx) && Boolean(field.value),
   };
 }

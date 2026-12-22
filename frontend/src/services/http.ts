@@ -148,15 +148,82 @@ export const apiClient = {
     URL.revokeObjectURL(url);
   },
 
-  async fetchBlobUrl(path: string): Promise<string> {
+  async fetchBlob(path: string, options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<Blob> {
     const token = getAuthToken();
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!response.ok) {
-      throw new ApiError(`Unable to load file preview (${response.status})`, response.status);
+    const controller = new AbortController();
+    const timeoutMs = options?.timeoutMs ?? 30_000;
+    const timeoutId = window.setTimeout(() => controller.abort(new DOMException('Timeout', 'TimeoutError')), timeoutMs);
+
+    const onExternalAbort = () => controller.abort(options?.signal?.reason);
+    if (options?.signal) {
+      if (options.signal.aborted) {
+        window.clearTimeout(timeoutId);
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      options.signal.addEventListener('abort', onExternalAbort, { once: true });
     }
-    const blob = await response.blob();
+
+    try {
+      let response: Response;
+      try {
+        response = await fetch(`${API_BASE_URL}${path}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          signal: controller.signal,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw err;
+        }
+        if (err instanceof DOMException && err.name === 'TimeoutError') {
+          throw new ApiError(
+            'Preview request timed out. Please check your connection and try again.',
+            408,
+            'TIMEOUT',
+          );
+        }
+        throw new ApiError(
+          'Unable to reach the backend server to load this document preview.',
+          0,
+          'NETWORK_ERROR',
+        );
+      }
+
+      if (!response.ok) {
+        let message = `Unable to load file preview (${response.status})`;
+        let code = 'ERROR';
+        const contentType = response.headers.get('content-type') ?? '';
+        if (contentType.includes('application/json')) {
+          try {
+            const json = await response.json();
+            const parsed = parseErrorPayload(json, response.status);
+            message = parsed.message;
+            code = parsed.code;
+          } catch {
+            // Keep default message.
+          }
+        }
+        if (response.status === 401) {
+          message = 'Your session expired or you are not authorized to view this document. Please sign in again.';
+          if (unauthorizedHandler) unauthorizedHandler();
+        } else if (response.status === 403) {
+          message = 'You do not have permission to view this document.';
+        } else if (response.status === 404 && !contentType.includes('application/json')) {
+          message = 'Document not found or its stored file is missing.';
+        }
+        throw new ApiError(message, response.status, code);
+      }
+
+      return await response.blob();
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (options?.signal) {
+        options.signal.removeEventListener('abort', onExternalAbort);
+      }
+    }
+  },
+
+  async fetchBlobUrl(path: string, options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<string> {
+    const blob = await apiClient.fetchBlob(path, options);
     return URL.createObjectURL(blob);
   },
 };

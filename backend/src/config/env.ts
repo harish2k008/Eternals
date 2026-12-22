@@ -22,6 +22,11 @@ const envSchema = z.object({
   TEST_DATABASE_URL: z.string().optional(),
   GEMINI_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   GEMINI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+  IMAGE_BLUR_THRESHOLD: z.coerce.number().positive().default(80),
+  IMAGE_MIN_WIDTH: z.coerce.number().int().positive().default(350),
+  IMAGE_MIN_HEIGHT: z.coerce.number().int().positive().default(350),
+  IMAGE_MIN_CONTRAST: z.coerce.number().positive().default(20),
+  PYTHON_BIN: z.string().min(1).default('python'),
 });
 
 const parsed = envSchema.safeParse(process.env);

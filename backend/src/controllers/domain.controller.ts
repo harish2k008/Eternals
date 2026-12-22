@@ -95,12 +95,14 @@ export const compare = asyncHandler(async (req: Request, res: Response) => {
 
 // ---- Analytics ----
 export const analyticsOverview = asyncHandler(async (req: Request, res: Response) => {
-  const result = await analyticsService.getAnalyticsOverview(req.user!.id);
+  const filter = req.query as unknown as analyticsService.AnalyticsFilter;
+  const result = await analyticsService.getAnalyticsOverview(req.user!.id, filter);
   res.json(result);
 });
 
 export const analyticsTrends = asyncHandler(async (req: Request, res: Response) => {
-  const result = await analyticsService.getAnalyticsTrends(req.user!.id);
+  const filter = req.query as unknown as analyticsService.AnalyticsFilter;
+  const result = await analyticsService.getAnalyticsTrends(req.user!.id, filter);
   res.json(result);
 });
 
@@ -117,4 +119,9 @@ export const patchSettings = asyncHandler(async (req: Request, res: Response) =>
 
 export const getAiStatus = asyncHandler(async (_req: Request, res: Response) => {
   res.json(settingsService.getAiStatus());
+});
+
+export const getSecuritySummary = asyncHandler(async (req: Request, res: Response) => {
+  const summary = await settingsService.getSecuritySummary(req.user!.id);
+  res.json(summary);
 });

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/services/gemini.service.js', () => ({
   classifyDocument: vi.fn(),
   extractDocument: vi.fn(),
+  transcribeDocumentImage: vi.fn(async () => ({ containsHandwriting: false, transcribedText: null, handwritingUncertainty: [] })),
   isGeminiConfigured: vi.fn(() => true),
   getGeminiModel: vi.fn(() => 'gemini-test-model'),
   getGeminiFallbackModel: vi.fn(() => 'gemini-fallback-test-model'),
@@ -348,23 +349,29 @@ describe('Human Review, Final Verification & Pipeline Integrity', () => {
     const { document, jobId } = await uploadCert(token);
     await waitForJob(jobId);
 
-    // Approving missing/invalid fields without fixing them must trigger VERIFICATION_FAILED.
-    await request(app)
+    // Attempting to approve missing or invalid required fields MUST be rejected with 409.
+    const certApprove = await request(app)
       .post(`/api/documents/${document.id}/review/fields/certificate_number/approve`)
       .set(auth(token))
       .send({ comments: 'Attempted approve while missing' });
-    const res = await request(app)
+    expect(certApprove.status).toBe(409);
+
+    const dateApprove = await request(app)
       .post(`/api/documents/${document.id}/review/fields/issue_date/approve`)
       .set(auth(token))
       .send({ comments: 'Attempted approve invalid date' });
+    expect(dateApprove.status).toBe(409);
 
-    expect(res.status).toBe(200);
-    expect(res.body.finalized).toBe(false);
-    expect(res.body.workflowState).toBe('VERIFICATION_FAILED');
+    const docApprove = await request(app)
+      .post(`/api/documents/${document.id}/review`)
+      .set(auth(token))
+      .send({ decision: 'approved', comments: 'Attempted document accept' });
+    expect(docApprove.status).toBe(409);
 
     const docRes = await request(app).get(`/api/documents/${document.id}`).set(auth(token));
     expect(docRes.body.workflowState).toBe('VERIFICATION_FAILED');
     expect(docRes.body.finalVerifiedAt).toBeNull();
+    expect(await prisma.reviewRecord.count({ where: { documentId: document.id, decision: 'approved' } })).toBe(0);
   });
 
   it('10. validation ignores false AI future-date flags for past dates and surfaces highest-severity error notes', () => {

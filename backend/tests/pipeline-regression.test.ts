@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/services/gemini.service.js', () => ({
   classifyDocument: vi.fn(),
   extractDocument: vi.fn(),
+  transcribeDocumentImage: vi.fn(async () => ({ containsHandwriting: false, transcribedText: null, handwritingUncertainty: [] })),
   isGeminiConfigured: vi.fn(() => true),
   getGeminiModel: vi.fn(() => 'gemini-test-model'),
   getGeminiFallbackModel: vi.fn(() => 'gemini-fallback-test-model'),

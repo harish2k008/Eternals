@@ -4,16 +4,31 @@ import { defaultSettings, mergeSettings, type AppSettingsShape } from '../config
 import { recordActivity } from '../utils/activity.js';
 import { notFound } from '../utils/errors.js';
 import { serializeField, mapFieldStatus } from '../utils/serialize.js';
-import { validateFields, type RawFieldInput } from './validation.service.js';
+import {
+  isAlreadyMasked,
+  isSensitiveIdentifierField,
+  maskSensitiveFieldValue,
+  maskSensitiveText,
+  sanitizeLogMeta,
+  type MaskContext,
+} from '../utils/masking.js';
+import { classifyValidationResult, validateFields, type RawFieldInput } from './validation.service.js';
 import { cleanDbText } from '../utils/textSanitize.js';
-import type { AuthUser } from '../types/index.js';
+import type { AuthUser, InvoiceLineItem, MathValidationReport } from '../types/index.js';
 
 type ExtractionWithFields = ExtractionResult & { fields: ExtractedField[] };
 
-export function serializeExtraction(extraction: ExtractionWithFields) {
+export function serializeExtraction(extraction: ExtractionWithFields, documentName?: string | null) {
+  const idType =
+    extraction.fields.find((f) => f.fieldKey === 'id_type')?.value ?? null;
+  const maskCtx: MaskContext = {
+    documentType: extraction.documentType,
+    documentName: documentName ?? null,
+    idType,
+  };
   const fields = [...extraction.fields]
     .sort((a, b) => a.orderIndex - b.orderIndex)
-    .map((field) => serializeField(field));
+    .map((field) => serializeField(field, maskCtx));
   const groupNames: string[] = [];
   for (const field of fields) {
     if (!groupNames.includes(field.group)) groupNames.push(field.group);
@@ -22,13 +37,43 @@ export function serializeExtraction(extraction: ExtractionWithFields) {
     name,
     fields: fields.filter((field) => field.group === name),
   }));
+  const rawObj =
+    extraction.rawOutput && typeof extraction.rawOutput === 'object'
+      ? (extraction.rawOutput as {
+          containsHandwriting?: boolean;
+          handwritingUncertainty?: Array<{ excerpt: string; reason: string }>;
+          hasUnreadableMarkers?: boolean;
+        })
+      : null;
+  const rawText = extraction.rawText ? maskSensitiveText(extraction.rawText, maskCtx) : null;
+  const hasUnreadableMarkers = Boolean(
+    rawObj?.hasUnreadableMarkers || (extraction.rawText && /\[(?:unclear|unreadable)\]/i.test(extraction.rawText)),
+  );
+  const handwritingUncertainty = Array.isArray(rawObj?.handwritingUncertainty)
+    ? rawObj.handwritingUncertainty.map((u) => ({
+        excerpt: maskSensitiveText(u.excerpt, maskCtx),
+        reason: maskSensitiveText(u.reason, maskCtx),
+      }))
+    : [];
+  const containsHandwriting = Boolean(rawObj?.containsHandwriting);
+  const suspiciousValues = (
+    (extraction.suspiciousValues as unknown as Array<{ field: string; issue: string }>) ?? []
+  ).map((item) => ({
+    field: item.field,
+    issue: maskSensitiveText(item.issue, maskCtx),
+  }));
+
   return {
     ready: true,
     extractionId: extraction.id,
     version: extraction.version,
     documentType: extraction.documentType,
     model: extraction.model,
-    summary: extraction.summary,
+    summary: extraction.summary ? maskSensitiveText(extraction.summary, maskCtx) : null,
+    rawText,
+    containsHandwriting,
+    handwritingUncertainty,
+    hasUnreadableMarkers,
     createdAt: extraction.createdAt.toISOString(),
     fields,
     groups,
@@ -37,10 +82,13 @@ export function serializeExtraction(extraction: ExtractionWithFields) {
     ).length,
     averageConfidence: Math.round(extraction.averageConfidence * 10) / 10,
     missingFields: (extraction.missingFields as unknown as string[]) ?? [],
-    suspiciousValues:
-      (extraction.suspiciousValues as unknown as Array<{ field: string; issue: string }>) ?? [],
+    suspiciousValues,
+    lineItems: Array.isArray(extraction.lineItems)
+      ? (extraction.lineItems as unknown as InvoiceLineItem[])
+      : [],
+    mathValidation: (extraction.mathValidation as unknown as MathValidationReport | null) ?? null,
     textLength: extraction.textLength,
-    rawOutput: extraction.rawOutput ?? null,
+    rawOutput: extraction.rawOutput ? sanitizeLogMeta(extraction.rawOutput) : null,
   };
 }
 
@@ -54,6 +102,10 @@ export function emptyExtraction() {
     documentType: null,
     model: null,
     summary: null,
+    rawText: null,
+    containsHandwriting: false,
+    handwritingUncertainty: [],
+    hasUnreadableMarkers: false,
     createdAt: null,
     fields: [],
     groups: [],
@@ -61,6 +113,8 @@ export function emptyExtraction() {
     averageConfidence: 0,
     missingFields: [],
     suspiciousValues: [],
+    lineItems: [],
+    mathValidation: null,
     textLength: 0,
     rawOutput: null,
   };
@@ -69,7 +123,23 @@ export function emptyExtraction() {
 export async function getLatestExtractionRecord(userId: string, documentId: string) {
   const document = await prisma.document.findFirst({
     where: { id: documentId, userId },
-    select: { id: true, name: true },
+    select: {
+      id: true,
+      name: true,
+      workflowState: true,
+      verification: true,
+      status: true,
+      humanReviewRequired: true,
+      approvedAt: true,
+      finalVerifiedAt: true,
+      imageQualityScore: true,
+      imageQualityStatus: true,
+      imageQualityIssues: true,
+      imageQualityNeedsReview: true,
+      sensitivityLevel: true,
+      verificationDecision: true,
+      verificationReason: true,
+    },
   });
   if (!document) throw notFound('Document not found');
   const extraction = await prisma.extractionResult.findFirst({
@@ -82,13 +152,34 @@ export async function getLatestExtractionRecord(userId: string, documentId: stri
 
 export async function getExtraction(userId: string, documentId: string) {
   const { document, extraction } = await getLatestExtractionRecord(userId, documentId);
+  const docMeta = {
+    workflowState: document.workflowState,
+    verification: document.verification,
+    documentStatus: document.status,
+    humanReviewRequired: document.humanReviewRequired,
+    approvedAt: document.approvedAt?.toISOString() ?? null,
+    finalVerifiedAt: document.finalVerifiedAt?.toISOString() ?? null,
+    imageQualityScore: document.imageQualityScore,
+    imageQualityStatus: document.imageQualityStatus,
+    imageQualityIssues: Array.isArray(document.imageQualityIssues) ? document.imageQualityIssues : null,
+    imageQualityNeedsReview: document.imageQualityNeedsReview,
+    sensitivityLevel: document.sensitivityLevel,
+    verificationDecision: document.verificationDecision,
+    verificationReason: document.verificationReason
+      ? maskSensitiveText(document.verificationReason, {
+          documentType: extraction?.documentType,
+          documentName: document.name,
+        })
+      : null,
+  };
   if (!extraction) {
-    return { documentId: document.id, documentName: document.name, ...emptyExtraction() };
+    return { documentId: document.id, documentName: document.name, ...docMeta, ...emptyExtraction() };
   }
   return {
     documentId: document.id,
     documentName: document.name,
-    ...serializeExtraction(extraction),
+    ...docMeta,
+    ...serializeExtraction(extraction, document.name),
   };
 }
 
@@ -140,11 +231,22 @@ async function revalidateExtraction(userId: string, documentId: string, extracti
     evidence: field.evidence,
     page: field.page,
   }));
+  const lineItems = Array.isArray(extraction.lineItems)
+    ? (extraction.lineItems as unknown as InvoiceLineItem[])
+    : [];
+  const approvedSensitiveKeys = new Set(
+    extraction.fields
+      .filter((f) => f.reviewStatus === 'approved' || f.reviewStatus === 'corrected')
+      .map((f) => f.fieldKey),
+  );
   const outcome = validateFields({
     documentType: extraction.documentType,
     fields: rawFields,
+    lineItems,
     suspiciousValues,
     confidenceThreshold: settings.processing.confidenceThreshold,
+    requireSensitiveApproval: settings.processing.requireSensitiveApproval,
+    approvedSensitiveKeys,
   });
 
   await prisma.$transaction(async (tx) => {
@@ -184,7 +286,13 @@ async function revalidateExtraction(userId: string, documentId: string, extracti
     }
     await tx.extractionResult.update({
       where: { id: extraction.id },
-      data: { flaggedCount: outcome.flaggedCount, averageConfidence: outcome.averageConfidence },
+      data: {
+        flaggedCount: outcome.flaggedCount,
+        averageConfidence: outcome.averageConfidence,
+        mathValidation: outcome.mathValidation
+          ? (outcome.mathValidation as unknown as Prisma.InputJsonValue)
+          : undefined,
+      },
     });
     await tx.document.update({
       where: { id: documentId },
@@ -224,15 +332,38 @@ export async function patchExtractionField(
   fieldId: string,
   value: string | null,
 ) {
-  const { extraction } = await getLatestExtractionRecord(user.id, documentId);
+  const { document: docMeta, extraction } = await getLatestExtractionRecord(user.id, documentId);
   if (!extraction) throw notFound('This document has no extraction result yet.');
   const field = extraction.fields.find((item) => item.fieldKey === fieldId);
   if (!field) throw notFound('Extracted field not found.');
 
+  const idType = extraction.fields.find((f) => f.fieldKey === 'id_type')?.value ?? null;
+  const maskCtx: MaskContext = {
+    documentType: extraction.documentType,
+    documentName: docMeta.name,
+    idType,
+  };
   const cleaned = cleanDbText(value);
   const trimmed = cleaned === null ? null : cleaned.trim();
+  const isSensitive = isSensitiveIdentifierField(field.fieldKey, extraction.documentType, maskCtx);
+  const maskedExisting = maskSensitiveFieldValue(
+    field.fieldKey,
+    field.value,
+    extraction.documentType,
+    maskCtx,
+  );
+  // Protect original extracted value if the UI accidentally echoes back the masked display value.
+  if (isSensitive && trimmed !== null && (trimmed === maskedExisting || isAlreadyMasked(trimmed))) {
+    return {
+      extraction: serializeExtraction(extraction, docMeta.name),
+      documentStatus: docMeta.status,
+      verification: docMeta.verification,
+    };
+  }
   const originalAiValue = field.originalValue ?? field.value;
   const now = new Date();
+  const logOld = maskSensitiveFieldValue(field.fieldKey, field.value, extraction.documentType, maskCtx);
+  const logNew = maskSensitiveFieldValue(field.fieldKey, trimmed, extraction.documentType, maskCtx);
   await prisma.$transaction(async (tx) => {
     await tx.extractedField.update({
       where: { id: field.id },
@@ -258,12 +389,12 @@ export async function patchExtractionField(
       kind: 'review',
       action: 'field.corrected',
       title: 'Extracted field corrected',
-      detail: `${field.label} changed from "${field.value ?? '—'}" to "${trimmed ?? '—'}" by ${user.fullName}.`,
+      detail: `${field.label} changed from "${logOld ?? '—'}" to "${logNew ?? '—'}" by ${user.fullName}.`,
       metadata: {
         field: field.fieldKey,
-        originalValue: originalAiValue,
-        previousValue: field.value,
-        newValue: trimmed,
+        originalValue: maskSensitiveFieldValue(field.fieldKey, originalAiValue, extraction.documentType, maskCtx),
+        previousValue: logOld,
+        newValue: logNew,
       },
     });
   });
@@ -277,28 +408,40 @@ export async function patchExtractionField(
   });
   const document = await prisma.document.findUniqueOrThrow({ where: { id: documentId } });
   return {
-    extraction: serializeExtraction(withFields),
+    extraction: serializeExtraction(withFields, document.name),
     documentStatus: document.status,
     verification: document.verification,
   };
 }
 
 export async function runValidation(user: AuthUser, documentId: string) {
-  const { extraction } = await getLatestExtractionRecord(user.id, documentId);
+  const { document: docMeta, extraction } = await getLatestExtractionRecord(user.id, documentId);
   if (!extraction) throw notFound('This document has no extraction result to validate.');
   const revalidated = await revalidateExtraction(user.id, documentId, extraction);
   const withFields = await prisma.extractionResult.findUniqueOrThrow({
     where: { id: revalidated.extraction.id },
     include: { fields: { orderBy: { orderIndex: 'asc' } } },
   });
+  const idType = withFields.fields.find((f) => f.fieldKey === 'id_type')?.value ?? null;
+  const maskCtx: MaskContext = {
+    documentType: withFields.documentType,
+    documentName: docMeta.name,
+    idType,
+  };
   return {
-    extraction: serializeExtraction(withFields),
+    extraction: serializeExtraction(withFields, docMeta.name),
     validation: {
       verification: revalidated.outcome.verification,
       flaggedCount: revalidated.outcome.flaggedCount,
       errorsCount: revalidated.outcome.errorsCount,
       warningsCount: revalidated.outcome.warningsCount,
-      results: revalidated.outcome.results,
+      mandatoryErrorsCount: revalidated.outcome.mandatoryErrorsCount,
+      optionalInconsistenciesCount: revalidated.outcome.optionalInconsistenciesCount,
+      informationalWarningsCount: revalidated.outcome.informationalWarningsCount,
+      results: revalidated.outcome.results.map((r) => ({
+        ...r,
+        message: maskSensitiveText(r.message, maskCtx),
+      })),
     },
     documentStatus: revalidated.document.status,
   };
@@ -323,6 +466,12 @@ export async function getValidation(userId: string, documentId: string) {
       orderBy: [{ passed: 'asc' }, { createdAt: 'asc' }],
     }),
   ]);
+  const idType = extraction.fields.find((f) => f.fieldKey === 'id_type')?.value ?? null;
+  const maskCtx: MaskContext = {
+    documentType: extraction.documentType,
+    documentName: document.name,
+    idType,
+  };
   return {
     documentId,
     ready: true,
@@ -336,18 +485,21 @@ export async function getValidation(userId: string, documentId: string) {
       rule: row.rule,
       fieldKey: row.fieldKey,
       severity: row.severity,
+      category: classifyValidationResult(row.rule, row.severity, row.passed),
       passed: row.passed,
-      message: row.message,
+      message: maskSensitiveText(row.message, maskCtx),
       createdAt: row.createdAt.toISOString(),
     })),
     fields: extraction.fields.map((field) => ({
       id: field.fieldKey,
       label: field.label,
-      value: field.value,
+      value: maskSensitiveFieldValue(field.fieldKey, field.value, extraction.documentType, maskCtx),
       status: mapFieldStatus(field.status),
       confidence: field.confidence,
-      note: field.note,
-      suggestedValue: field.suggestedValue,
+      note: field.note ? maskSensitiveText(field.note, maskCtx) : null,
+      suggestedValue: field.suggestedValue
+        ? maskSensitiveFieldValue(field.fieldKey, field.suggestedValue, extraction.documentType, maskCtx)
+        : null,
       correctedBy: field.correctedBy,
     })),
   };

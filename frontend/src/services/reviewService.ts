@@ -65,4 +65,18 @@ export const reviewService = {
   finalizeReview(documentId: string): Promise<FinalizeReviewResponse> {
     return apiClient.post(`/documents/${documentId}/review/finalize`);
   },
+
+  approveImageQuality(
+    documentId: string,
+    comments = '',
+  ): Promise<{
+    documentId: string;
+    imageQualityNeedsReview: boolean;
+    workflowState: string;
+    documentStatus: string;
+    verification: string;
+    finalized: boolean;
+  }> {
+    return apiClient.post(`/documents/${documentId}/review/image-quality/approve`, { comments });
+  },
 };

@@ -5,7 +5,7 @@ import { fileTypeFromBuffer } from 'file-type';
 import { Prisma, type Document } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
-import { badRequest, notFound, payloadTooLarge } from '../utils/errors.js';
+import { AppError, badRequest, notFound, payloadTooLarge } from '../utils/errors.js';
 import { recordActivity } from '../utils/activity.js';
 import { serializeDocument, mapDocumentStatus, type SerializedDocument } from '../utils/serialize.js';
 import { enqueueExtraction, pipelineWorker } from './pipeline.service.js';
@@ -84,8 +84,37 @@ export interface UploadOutcome {
   duplicateOf?: string;
 }
 
+const DUPLICATE_IMAGE_MESSAGE = 'Duplicate image detected. This image has already been uploaded.';
+
+function isImageMimeType(mimeType: string): boolean {
+  return mimeType.startsWith('image/');
+}
+
+function buildDuplicateImageError(existing: { id: string; name: string }, checksum: string): AppError {
+  return new AppError(409, DUPLICATE_IMAGE_MESSAGE, 'DUPLICATE_IMAGE', {
+    duplicate: true,
+    existingDocumentId: existing.id,
+    existingDocumentName: existing.name,
+    checksum,
+  });
+}
+
 export async function uploadDocument(user: AuthUser, file: Express.Multer.File, ip?: string): Promise<UploadOutcome> {
   const info = await validateUploadedFile(file);
+  const isImage = isImageMimeType(info.mimeType);
+  const imageSha256 = isImage ? info.checksum : null;
+
+  // Check for existing identical image before writing to disk, creating records, or running OCR/AI.
+  if (imageSha256) {
+    const existingImage = await prisma.document.findUnique({
+      where: { userId_imageSha256: { userId: user.id, imageSha256 } },
+      select: { id: true, name: true },
+    });
+    if (existingImage) {
+      throw buildDuplicateImageError(existingImage, info.checksum);
+    }
+  }
+
   const documentId = crypto.randomUUID();
   const relativePath = `${user.id}/${documentId}.${info.extension}`;
   const absolutePath = path.resolve(env.uploadDir, relativePath);
@@ -96,10 +125,12 @@ export async function uploadDocument(user: AuthUser, file: Express.Multer.File, 
   await fs.writeFile(absolutePath, file.buffer, { flag: 'wx' });
 
   try {
-    const duplicate = await prisma.document.findFirst({
-      where: { userId: user.id, checksum: info.checksum },
-      select: { id: true, name: true },
-    });
+    const duplicate = !isImage
+      ? await prisma.document.findFirst({
+          where: { userId: user.id, checksum: info.checksum },
+          select: { id: true, name: true },
+        })
+      : null;
 
     const document = await prisma.$transaction(async (tx) => {
       const created = await tx.document.create({
@@ -111,6 +142,7 @@ export async function uploadDocument(user: AuthUser, file: Express.Multer.File, 
           extension: info.extension,
           sizeBytes: info.sizeBytes,
           checksum: info.checksum,
+          imageSha256,
           storagePath: relativePath,
           documentType: guessTypeFromName(info.originalName),
           status: 'uploaded',
@@ -142,7 +174,7 @@ export async function uploadDocument(user: AuthUser, file: Express.Multer.File, 
       return created;
     });
 
-    // Queue processing automatically. A duplicate is still processed so the reviewer can compare it.
+    // Queue processing automatically. A duplicate non-image is still processed so the reviewer can compare it.
     const queued = await enqueueExtraction({ documentId: document.id, userId: user.id, trigger: 'upload', ip });
     const refreshed = await prisma.document.findUniqueOrThrow({ where: { id: document.id } });
 
@@ -154,6 +186,21 @@ export async function uploadDocument(user: AuthUser, file: Express.Multer.File, 
     };
   } catch (error) {
     await fs.unlink(absolutePath).catch(() => undefined);
+    // Handle concurrent duplicate image uploads blocked by PostgreSQL UNIQUE (userId, imageSha256).
+    if (
+      imageSha256 &&
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const winner = await prisma.document.findUnique({
+        where: { userId_imageSha256: { userId: user.id, imageSha256 } },
+        select: { id: true, name: true },
+      });
+      throw buildDuplicateImageError(
+        winner ?? { id: '', name: info.originalName },
+        info.checksum,
+      );
+    }
     throw error;
   }
 }
@@ -201,16 +248,12 @@ export async function listDocuments(user: AuthUser, query: ListDocumentsQuery) {
 
   const sortKey = query.sortBy === 'uploadedAt' ? 'createdAt' : query.sortBy;
   const direction = query.sortDir;
-  const whereCount = { ...where };
-  if (query.sortBy === 'status' && query.status) {
-    whereCount.status = STATUS_SORT[query.status];
-  }
 
   const [total, documents] = await Promise.all([
     prisma.document.count({ where }),
     prisma.document.findMany({
       where,
-      orderBy: [{ [sortKey]: direction }, { createdAt: 'desc' }],
+      orderBy: [{ [sortKey]: direction }, { createdAt: 'desc' }, { id: 'asc' }],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     }),
@@ -227,7 +270,7 @@ export async function listDocuments(user: AuthUser, query: ListDocumentsQuery) {
 export async function listAllDocuments(user: AuthUser): Promise<SerializedDocument[]> {
   const documents = await prisma.document.findMany({
     where: { userId: user.id },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
   });
   return documents.map((doc) => serializeDocument(doc, user.fullName));
 }
@@ -345,14 +388,21 @@ export async function deleteDocument(user: AuthUser, documentId: string) {
     .filter((abs) => abs.startsWith(root));
 
   try {
+    const now = new Date();
     await prisma.$transaction(async (tx) => {
+      // Dismiss any active notifications tied to this document before deleting it
+      // so orphaned notifications do not remain visible after refresh.
+      await tx.activity.updateMany({
+        where: { userId: user.id, documentId: document.id, dismissedAt: null },
+        data: { readAt: now, dismissedAt: now },
+      });
       await tx.auditLog.create({
         data: {
           userId: user.id,
           documentId: null,
           action: 'document.deleted',
           title: 'Document deleted',
-          detail: `Document "${document.name}" (${document.id}) was permanently deleted with its extraction history and jobs.`,
+          detail: `Document "${document.name}" was deleted.`,
         },
       });
       await tx.document.delete({ where: { id: document.id } });

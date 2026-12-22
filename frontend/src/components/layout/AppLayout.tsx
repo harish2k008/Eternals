@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { cn } from '../../utils/cn';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
 export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage<boolean>(
+    'eternals.sidebar.collapsed',
+    false,
+  );
   const location = useLocation();
 
   useEffect(() => {
@@ -13,15 +19,25 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen bg-canvas">
-      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="flex min-h-screen min-w-0 flex-col lg:pl-[232px]">
+      <Sidebar
+        open={sidebarOpen}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+        onClose={() => setSidebarOpen(false)}
+      />
+      <div
+        className={cn(
+          'flex min-h-screen min-w-0 flex-col bg-canvas transition-[padding] duration-150',
+          sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[228px]',
+        )}
+      >
         <Topbar onOpenSidebar={() => setSidebarOpen(true)} />
-        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-8 pt-4 sm:px-6 lg:px-7">
+        <main className="min-w-0 flex-1 bg-canvas">
           <Outlet />
         </main>
-        <footer className="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-between gap-1 px-4 pb-5 text-[10.5px] text-slate-400 sm:flex-row sm:px-6 lg:px-7">
-          <span>© 2026 Eternals · Document Intelligence Platform</span>
-          <span>Live workspace · Authenticated account data</span>
+        <footer className="flex w-full items-center justify-between gap-2 border-t border-zinc-100 px-5 py-3 text-[11px] text-zinc-400 sm:px-7">
+          <span>Eternals · Document Management</span>
+          <span className="font-mono text-[10.5px]">© 2026</span>
         </footer>
       </div>
     </div>

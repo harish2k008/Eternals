@@ -15,7 +15,15 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 
 export const me = asyncHandler(async (req: Request, res: Response) => {
   const profile = await authService.getProfile(req.user!.id);
-  res.json({ user: { id: profile.id, email: profile.email, fullName: profile.fullName, role: profile.role } });
+  res.json({
+    user: {
+      id: profile.id,
+      email: profile.email,
+      fullName: profile.fullName,
+      role: profile.role,
+      createdAt: profile.createdAt,
+    },
+  });
 });
 
 export const changePassword = asyncHandler(async (req: Request, res: Response) => {

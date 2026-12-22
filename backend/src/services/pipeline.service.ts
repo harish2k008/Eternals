@@ -10,18 +10,23 @@ import { recordActivity } from '../utils/activity.js';
 import { AppError, conflict, notFound } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
 import { cleanDbJson, cleanDbString, cleanDbText } from '../utils/textSanitize.js';
+import { maskSensitiveText } from '../utils/masking.js';
+import { assessRecognizedTextQuality } from '../utils/textQuality.js';
 import {
   classifyDocument,
   extractDocument,
   getGeminiFallbackModel,
   getGeminiModel,
   isGeminiConfigured,
+  transcribeDocumentImage,
   type RetryEvent,
 } from './gemini.service.js';
 import { resolveClassification } from './classification.service.js';
+import { analyzeImageQuality } from './imageQuality.service.js';
+import { preprocessImageForRecognition } from './imagePreprocess.service.js';
 import { extractDocumentText, type TextExtractionResult } from './textExtraction.service.js';
 import { validateFields, type FieldDraft, type RawFieldInput, type ValidationOutcome } from './validation.service.js';
-import type { StageMessage, StageState, AiExtractionResponse } from '../types/index.js';
+import type { ImageQualityReport, StageMessage, StageState, AiExtractionResponse } from '../types/index.js';
 
 interface RecordedRetryEvent {
   model: string;
@@ -77,14 +82,22 @@ function overallProgress(stages: StageState[], finished = false): number {
 }
 
 export function serializeJob(job: ProcessingJob) {
+  const rawStages = (job.stages as unknown as StageState[]) ?? [];
+  const safeStages = rawStages.map((stage) => ({
+    ...stage,
+    error: stage.error ? maskSensitiveText(stage.error) : null,
+    messages: Array.isArray(stage.messages)
+      ? stage.messages.map((m) => ({ ...m, text: maskSensitiveText(m.text) }))
+      : [],
+  }));
   return {
     id: job.id,
     documentId: job.documentId,
     status: job.status,
     stage: job.stage,
     progress: job.progress,
-    stages: (job.stages as unknown as StageState[]) ?? [],
-    error: job.error ?? null,
+    stages: safeStages,
+    error: job.error ? maskSensitiveText(job.error) : null,
     attempts: job.attempts,
     durationMs: job.durationMs ?? null,
     startedAt: job.startedAt?.toISOString() ?? null,
@@ -164,6 +177,11 @@ interface JobContext {
   vendor: string | null;
   documentNumber: string | null;
   summary: string;
+  imageQuality: ImageQualityReport | null;
+  ocrWasGarbage: boolean;
+  recognitionFailed: boolean;
+  recognitionFailureReason: string | null;
+  preprocessingSteps: string[];
   aiResult: AiExtractionResponse | null;
   outcome: ValidationOutcome | null;
 }
@@ -393,6 +411,11 @@ class PipelineWorker {
       vendor: document.vendor,
       documentNumber: document.documentNumber,
       summary: '',
+      imageQuality: null,
+      ocrWasGarbage: false,
+      recognitionFailed: false,
+      recognitionFailureReason: null,
+      preprocessingSteps: [],
       aiResult: null,
       outcome: null,
     };
@@ -425,21 +448,65 @@ class PipelineWorker {
       if (!buffer) throw new Error('Stored document file is missing.');
       const fileBuffer: Buffer = buffer;
 
-      // 2. Pre-flight validation
+      // 2. Pre-flight validation + OpenCV image quality & blur detection (before OCR)
       await this.runStage(ctx, 'preflight', async () => {
         const detected = await fileTypeFromBuffer(fileBuffer);
         if (!detected || detected.mime !== document.mimeType) {
           throw new Error('File signature does not match the stored document type.');
         }
         if (fileBuffer.length === 0) throw new Error('Document file is empty.');
-        return {
-          output: { mimeType: detected.mime, sizeBytes: fileBuffer.length },
-          messages: [
-            {
-              level: 'info',
-              text: `File signature confirmed (${detected.mime}, ${(fileBuffer.length / 1024).toFixed(0)} KB). Pre-flight checks passed.`,
+        const messages: StageMessage[] = [
+          {
+            level: 'info',
+            text: `File signature confirmed (${detected.mime}, ${(fileBuffer.length / 1024).toFixed(0)} KB). Pre-flight checks passed.`,
+          },
+        ];
+        let stageStatus: 'completed' | 'warning' = 'completed';
+
+        if (document.mimeType.startsWith('image/')) {
+          const quality = await analyzeImageQuality(filePath);
+          ctx.imageQuality = quality;
+          await prisma.document.update({
+            where: { id: document.id },
+            data: {
+              imageQualityScore: quality.blurScore,
+              imageQualityStatus: quality.status,
+              imageQualityIssues: cleanDbJson(quality.issues) as unknown as Prisma.InputJsonValue,
+              imageQualityNeedsReview: quality.needsReview,
             },
-          ],
+          });
+          if (quality.needsReview) {
+            stageStatus = 'warning';
+            messages.push({
+              level: 'warning',
+              text: quality.summary,
+            });
+            for (const issue of quality.issues) {
+              messages.push({ level: 'warning', text: issue.message });
+            }
+          } else if (quality.status === 'good') {
+            messages.push({ level: 'info', text: quality.summary });
+          } else {
+            messages.push({ level: 'info', text: quality.summary });
+          }
+        }
+
+        return {
+          status: stageStatus,
+          output: {
+            mimeType: detected.mime,
+            sizeBytes: fileBuffer.length,
+            ...(ctx.imageQuality
+              ? {
+                  imageQualityStatus: ctx.imageQuality.status,
+                  blurScore: ctx.imageQuality.blurScore,
+                  width: ctx.imageQuality.width,
+                  height: ctx.imageQuality.height,
+                  imageQualityNeedsReview: ctx.imageQuality.needsReview,
+                }
+              : {}),
+          },
+          messages,
         };
       });
 
@@ -601,33 +668,119 @@ class PipelineWorker {
         };
       });
 
-      // 4. OCR / text layer
+      // 4. OCR / text layer (with gentle preprocessing copy & symbol-noise validation)
+      let recognitionAttachment: { mimeType: string; dataBase64: string } | undefined;
       await this.runStage(ctx, 'ocr', async () => {
+        let ocrInputBuffer = fileBuffer;
+        let ocrMime = document.mimeType;
+
+        if (document.mimeType.startsWith('image/')) {
+          const prep = await preprocessImageForRecognition(filePath, fileBuffer, document.mimeType);
+          ocrInputBuffer = prep.buffer;
+          ocrMime = prep.mimeType;
+          ctx.preprocessingSteps = prep.steps;
+          recognitionAttachment = {
+            mimeType: ocrMime,
+            dataBase64: ocrInputBuffer.toString('base64'),
+          };
+        }
+
         const extracted =
-          ctx.cachedExtraction ?? (await extractDocumentText({ buffer: fileBuffer, mimeType: document.mimeType }));
+          ctx.cachedExtraction ?? (await extractDocumentText({ buffer: ocrInputBuffer, mimeType: ocrMime }));
         // Text is already sanitized at extraction source; sanitize defensively at the DB persistence boundary too.
-        const safeText = cleanDbText(extracted.text) ?? '';
-        ctx.text = safeText;
+        const rawOcrText = cleanDbText(extracted.text) ?? '';
+        const isImage = document.mimeType.startsWith('image/');
+        const ocrQuality = isImage ? assessRecognizedTextQuality(rawOcrText) : null;
+        const ocrIsNoise = Boolean(isImage && rawOcrText.length > 0 && ocrQuality?.isGarbage);
+
+        ctx.ocrWasGarbage = ocrIsNoise;
+        ctx.text = ocrIsNoise ? '' : rawOcrText;
         ctx.pageCount = Math.max(ctx.pageCount, extracted.pages);
         ctx.wasOcr = extracted.usedOcr;
         usesVision = Boolean(this.buildAttachment(fileBuffer, document.mimeType, ctx.text));
+        const pageErrors = extracted.pageResults.filter((p) => Boolean(p.error));
+        const sanitizedRemoved = extracted.sanitization?.totalRemoved ?? 0;
+        const stageMessages: StageMessage[] = [];
+
+        if (ctx.preprocessingSteps.length > 0) {
+          stageMessages.push({
+            level: 'info',
+            text: `Prepared an enhanced recognition copy (${ctx.preprocessingSteps.join(', ')}). Original image preserved.`,
+          });
+        }
+
+        if (ocrIsNoise) {
+          stageMessages.push({
+            level: 'warning',
+            text: `Printed-text OCR produced unreadable symbol noise (${ocrQuality?.reason ?? 'invalid characters'}). Discarded noisy text and switching to direct vision handwriting recognition.`,
+          });
+        }
+
+        // For images with noisy/sparse OCR text (common with handwriting), run a dedicated
+        // Gemini Vision transcription pass directly on the image without passing OCR noise.
+        let stageStatus: 'completed' | 'warning' = pageErrors.length > 0 || ocrIsNoise ? 'warning' : 'completed';
+        if (
+          isImage &&
+          isGeminiConfigured() &&
+          (ocrIsNoise || ctx.text.trim().length < 40) &&
+          typeof transcribeDocumentImage === 'function'
+        ) {
+          try {
+            const visionAttachment = recognitionAttachment ?? this.buildAttachment(fileBuffer, document.mimeType, '');
+            if (visionAttachment) {
+              const transcription = await transcribeDocumentImage({ attachment: visionAttachment });
+              const candidateText = cleanDbText(transcription.transcribedText)?.trim() ?? '';
+              const candQuality = assessRecognizedTextQuality(candidateText);
+              if (candidateText.length > 0 && candQuality.isReadable) {
+                ctx.text = candidateText;
+                ctx.ocrWasGarbage = false;
+                stageStatus = candQuality.hasUnclearMarkers ? 'warning' : 'completed';
+                stageMessages.push({
+                  level: candQuality.hasUnclearMarkers ? 'warning' : 'info',
+                  text: `Direct image handwriting recognition extracted ${candidateText.length.toLocaleString()} readable characters${candQuality.hasUnclearMarkers ? ' (with [Unclear] markers)' : ''}.`,
+                });
+              } else if (ocrIsNoise || (transcription.containsHandwriting && candQuality.isGarbage)) {
+                ctx.recognitionFailed = true;
+                ctx.recognitionFailureReason =
+                  'Handwritten content could not be reliably recognized. Manual inspection is required.';
+                ctx.text = '';
+                stageStatus = 'warning';
+                stageMessages.push({
+                  level: 'warning',
+                  text: ctx.recognitionFailureReason,
+                });
+              }
+            }
+          } catch (transcribeErr) {
+            logger.warn('Dedicated handwriting transcription pass failed; continuing to Stage 5 extraction', {
+              documentId: document.id,
+              message: transcribeErr instanceof Error ? transcribeErr.message : String(transcribeErr),
+            });
+            if (ocrIsNoise) {
+              ctx.recognitionFailed = true;
+              ctx.recognitionFailureReason =
+                'Handwritten content could not be reliably recognized. Manual inspection is required.';
+            }
+          }
+        }
+
         await prisma.document.update({
           where: { id: document.id },
           data: { textContent: ctx.text || null, pageCount: ctx.pageCount },
         });
-        const pageErrors = extracted.pageResults.filter((p) => Boolean(p.error));
-        const sanitizedRemoved = extracted.sanitization?.totalRemoved ?? 0;
         let message: string;
         if (extracted.method === 'pdf-text') {
           message = `Text layer built from PDF (${ctx.text.length.toLocaleString()} characters, ${ctx.pageCount} page${ctx.pageCount === 1 ? '' : 's'}).`;
         } else if (extracted.method === 'docx') {
           message = `Text extracted from DOCX (${ctx.text.length.toLocaleString()} characters).`;
-        } else if (extracted.method === 'ocr') {
-          message = `OCR completed on image (${ctx.text.length.toLocaleString()} characters recognised).`;
+        } else if (ctx.text.length > 0 && extracted.method === 'ocr') {
+          message = `Text recognition completed on image (${ctx.text.length.toLocaleString()} characters recognised).`;
+        } else if (ocrIsNoise) {
+          message = 'Handwritten content could not be reliably recognized from printed-text OCR; switched to direct image analysis.';
         } else {
           message = `No embedded text layer found. ${ctx.pageCount} page${ctx.pageCount === 1 ? '' : 's'} will be read by AI vision.`;
         }
-        const stageMessages: StageMessage[] = [{ level: 'info', text: message }];
+        stageMessages.unshift({ level: ocrIsNoise ? 'warning' : 'info', text: message });
         if (sanitizedRemoved > 0) {
           stageMessages.push({
             level: 'warning',
@@ -651,17 +804,21 @@ class PipelineWorker {
             method: extracted.method,
             textLength: ctx.text.length,
             pages: ctx.pageCount,
+            ...(ocrIsNoise ? { ocrDiscardedNoise: true } : {}),
+            ...(ctx.preprocessingSteps.length > 0 ? { preprocessingSteps: ctx.preprocessingSteps } : {}),
             ...(sanitizedRemoved > 0 ? { sanitizedCharactersRemoved: sanitizedRemoved } : {}),
             ...(pageErrors.length > 0 ? { pageErrors: pageErrors.length } : {}),
           }),
         });
         return {
-          status: pageErrors.length > 0 ? ('warning' as const) : ('completed' as const),
+          status: stageStatus,
           output: {
             method: extracted.method,
             textLength: ctx.text.length,
             pages: ctx.pageCount,
             usedOcr: extracted.usedOcr,
+            ocrDiscardedNoise: ocrIsNoise,
+            preprocessingSteps: ctx.preprocessingSteps,
             pageSummaries: extracted.pageResults.map((p) => ({
               page: p.pageNumber,
               charCount: p.charCount,
@@ -679,7 +836,9 @@ class PipelineWorker {
         if (!isGeminiConfigured()) {
           throw new Error('Gemini API key is not configured on the server. Set GEMINI_API_KEY and retry.');
         }
-        const attachment = usesVision ? this.buildAttachment(fileBuffer, document.mimeType, ctx.text) : undefined;
+        const attachment =
+          recognitionAttachment ??
+          (usesVision ? this.buildAttachment(fileBuffer, document.mimeType, ctx.text) : undefined);
         const extractRetries: RecordedRetryEvent[] = [];
         ctx.aiResult = await extractDocument({
           documentType: ctx.documentType,
@@ -689,6 +848,25 @@ class PipelineWorker {
         });
         const extractMeta = ctx.aiResult.meta;
         if (!ctx.aiResult.summary && ctx.summary) ctx.aiResult.summary = ctx.summary;
+        // Validate any returned transcribedText before allowing it to replace ctx.text.
+        const transcribed = cleanDbText(ctx.aiResult.transcribedText)?.trim() ?? '';
+        if (transcribed.length > 0) {
+          const transQuality = assessRecognizedTextQuality(transcribed);
+          if (transQuality.isReadable && (ctx.aiResult.containsHandwriting || ctx.text.trim().length < 40)) {
+            ctx.text = transcribed;
+            ctx.recognitionFailed = false;
+            ctx.recognitionFailureReason = null;
+          } else if (transQuality.isGarbage && (ctx.aiResult.containsHandwriting || ctx.ocrWasGarbage)) {
+            ctx.text = '';
+            ctx.recognitionFailed = true;
+            ctx.recognitionFailureReason =
+              'Handwritten content could not be reliably recognized. Manual inspection is required.';
+          }
+        } else if (ctx.ocrWasGarbage && ctx.text.trim().length === 0) {
+          ctx.recognitionFailed = true;
+          ctx.recognitionFailureReason =
+            'Handwritten content could not be reliably recognized. Manual inspection is required.';
+        }
         const withValues = ctx.aiResult.fields.filter((field) => field.value !== null);
         const avg =
           withValues.length > 0
@@ -780,23 +958,40 @@ class PipelineWorker {
         return { messages: [{ level: 'info', text: detail }] };
       });
 
-      // 7. Validation
+      // 7. Validation (including full invoice mathematical validation)
       await this.runStage(ctx, 'pii', async () => {
         const ai = ctx.aiResult as AiExtractionResponse;
         ctx.outcome = validateFields({
           documentType: ctx.documentType,
           fields: ai.fields,
+          lineItems: ai.lineItems,
           suspiciousValues: ai.suspiciousValues,
           confidenceThreshold: ctx.settings.processing.confidenceThreshold,
+          requireSensitiveApproval: ctx.settings.processing.requireSensitiveApproval,
+          sensitivityPolicy: ctx.settings.processing.sensitivityPolicy,
+          documentContext: {
+            name: document.name,
+            classificationReason: ctx.classificationReason,
+            textContent: ctx.text,
+            summary: ai.summary || ctx.summary,
+          },
         });
         const outcome = ctx.outcome;
+        const messages: StageMessage[] = [
+          {
+            level: 'info',
+            text: `Validation finished: ${outcome.flaggedCount} of ${outcome.fields.length} fields flagged (${outcome.mandatoryErrorsCount} mandatory error${outcome.mandatoryErrorsCount === 1 ? '' : 's'}, ${outcome.optionalInconsistenciesCount} optional inconsistenc${outcome.optionalInconsistenciesCount === 1 ? 'y' : 'ies'}, ${outcome.informationalWarningsCount} informational). Threshold ${ctx.settings.processing.confidenceThreshold}%.`,
+          },
+        ];
+        if (outcome.mathValidation?.applicable) {
+          messages.push({
+            level: outcome.mathValidation.passed ? 'info' : 'warning',
+            text: outcome.mathValidation.summary,
+          });
+        }
         return {
-          messages: [
-            {
-              level: 'info',
-              text: `Validation finished: ${outcome.flaggedCount} of ${outcome.fields.length} fields flagged (${outcome.errorsCount} errors, ${outcome.warningsCount} warnings). Threshold ${ctx.settings.processing.confidenceThreshold}%.`,
-            },
-          ],
+          status: outcome.errorsCount > 0 ? ('warning' as const) : ('completed' as const),
+          messages,
         };
       });
 
@@ -1025,8 +1220,17 @@ class PipelineWorker {
         ctx.outcome = validateFields({
           documentType: ctx.documentType,
           fields: mergedFields,
+          lineItems: ai.lineItems,
           suspiciousValues: ai.suspiciousValues,
           confidenceThreshold: ctx.settings.processing.confidenceThreshold,
+          requireSensitiveApproval: ctx.settings.processing.requireSensitiveApproval,
+          sensitivityPolicy: ctx.settings.processing.sensitivityPolicy,
+          documentContext: {
+            name: document.name,
+            classificationReason: ctx.classificationReason,
+            textContent: ctx.text,
+            summary: ai.summary || ctx.summary,
+          },
         });
         return {
           output: {
@@ -1079,6 +1283,15 @@ class PipelineWorker {
             },
           );
         }
+        if (ctx.imageQuality?.needsReview) {
+          needsHumanReview = true;
+          if (outcome.verification === 'passed') outcome.verification = 'flagged';
+          outcome.documentStatus = 'requires_review';
+          messages.push({
+            level: 'warning' as const,
+            text: ctx.imageQuality.summary,
+          });
+        }
         if (ctx.classificationNeedsReview) {
           needsHumanReview = true;
           if (outcome.verification === 'passed') outcome.verification = 'flagged';
@@ -1094,14 +1307,15 @@ class PipelineWorker {
             output: {
               flaggedCount: outcome.flaggedCount,
               classificationNeedsReview: ctx.classificationNeedsReview,
+              imageQualityNeedsReview: Boolean(ctx.imageQuality?.needsReview),
             },
             messages,
           };
         }
         return {
-          output: { flaggedCount: 0, classificationNeedsReview: false },
+          output: { flaggedCount: 0, classificationNeedsReview: false, imageQualityNeedsReview: false },
           messages: [
-            { level: 'info' as const, text: 'No exceptions were raised. Human review was not required.' },
+            { level: 'info' as const, text: 'All checks passed automatically. Human verification was not required.' },
           ],
         };
       });
@@ -1124,11 +1338,68 @@ class PipelineWorker {
         const safeSummary = cleanDbText(ai.summary || ctx.summary || null);
         const safeReason = cleanDbText(ctx.classificationReason);
 
-        const needsReview = outcome.flaggedCount > 0 || ctx.classificationNeedsReview;
+        const imageQualityNeedsReview = Boolean(ctx.imageQuality?.needsReview);
+        const handwritingUncertainty = ai.handwritingUncertainty ?? [];
+        const finalTextQuality = assessRecognizedTextQuality(safeText);
+        const hasUnreadableMarkers = /\[(?:unclear|unreadable)\]/i.test(safeText ?? '');
+        const invalidImageNoise =
+          document.mimeType.startsWith('image/') &&
+          Boolean(safeText && safeText.length > 0) &&
+          finalTextQuality.isGarbage;
+        const recognitionUnreliable = Boolean(ctx.recognitionFailed || invalidImageNoise);
+        const effectiveSafeText = invalidImageNoise ? null : safeText;
+        const handwritingNeedsReview =
+          recognitionUnreliable ||
+          (Boolean(ai.containsHandwriting) &&
+            (hasUnreadableMarkers || handwritingUncertainty.length > 0));
+        const effectivePolicyReview =
+          ctx.settings.processing.sensitivityPolicy[outcome.sensitivityLevel] === 'human_review' &&
+          (outcome.sensitivityLevel !== 'high' || ctx.settings.processing.requireSensitiveApproval !== false);
+        const needsReview =
+          outcome.flaggedCount > 0 ||
+          ctx.classificationNeedsReview ||
+          imageQualityNeedsReview ||
+          handwritingNeedsReview ||
+          effectivePolicyReview;
         const workflowState = needsReview ? 'PENDING_REVIEW' : 'APPROVED';
+        const verificationDecision = needsReview ? 'human_review_required' : 'auto_verified';
+        const reasonParts: string[] = [];
+        if (imageQualityNeedsReview) {
+          reasonParts.push(ctx.imageQuality?.summary || 'Image quality is insufficient for reliable extraction.');
+        }
+        if (recognitionUnreliable) {
+          reasonParts.push(
+            ctx.recognitionFailureReason ??
+              'Handwritten content could not be reliably recognized. Manual inspection is required.',
+          );
+        } else if (handwritingNeedsReview) {
+          if (hasUnreadableMarkers) {
+            reasonParts.push(
+              'Handwritten text contains unreadable words marked [Unclear] — inspect the original image before deciding.',
+            );
+          } else {
+            reasonParts.push(
+              `Handwritten text has ${handwritingUncertainty.length} uncertain reading${handwritingUncertainty.length === 1 ? '' : 's'} requiring confirmation against the original image.`,
+            );
+          }
+        }
+        if (ctx.classificationNeedsReview) {
+          reasonParts.push(`Document category "${ctx.documentType}" needs confirmation.`);
+        }
+        if (outcome.flaggedCount > 0) {
+          reasonParts.push(outcome.verificationReason);
+        } else if (effectivePolicyReview) {
+          reasonParts.push(
+            `Document sensitivity level "${outcome.sensitivityLevel}" requires authorized human verification under workspace policy.`,
+          );
+        }
+        const verificationReason = needsReview
+          ? reasonParts.join(' ')
+          : `Automatically verified (${outcome.sensitivityLevel} sensitivity; all required checks passed).`;
         const now = new Date();
 
         await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "Document" WHERE "id" = ${document.id} FOR UPDATE`;
           const latest = await tx.extractionResult.findFirst({
             where: { documentId: document.id },
             orderBy: { version: 'desc' },
@@ -1144,13 +1415,28 @@ class PipelineWorker {
               documentType: ctx.documentType,
               model: actualModel,
               summary: safeSummary,
-              rawText: safeText || null,
-              rawOutput: ai.rawOutput ? (cleanDbJson(ai.rawOutput) as Prisma.InputJsonValue) : Prisma.JsonNull,
-              textLength: (safeText ?? '').length,
+              rawText: effectiveSafeText || null,
+              rawOutput:
+                ai.rawOutput || ai.containsHandwriting || handwritingUncertainty.length > 0 || recognitionUnreliable
+                  ? (cleanDbJson({
+                      ...(ai.rawOutput && typeof ai.rawOutput === 'object'
+                        ? (ai.rawOutput as Record<string, unknown>)
+                        : {}),
+                      containsHandwriting: Boolean(ai.containsHandwriting),
+                      handwritingUncertainty,
+                      hasUnreadableMarkers,
+                      recognitionFailed: recognitionUnreliable,
+                    }) as Prisma.InputJsonValue)
+                  : Prisma.JsonNull,
+              textLength: (effectiveSafeText ?? '').length,
               averageConfidence: outcome.averageConfidence,
               flaggedCount: outcome.flaggedCount,
               missingFields: cleanDbJson(ai.missingFields) as Prisma.InputJsonValue,
               suspiciousValues: cleanDbJson(ai.suspiciousValues) as Prisma.InputJsonValue,
+              lineItems: cleanDbJson(ai.lineItems ?? []) as unknown as Prisma.InputJsonValue,
+              mathValidation: outcome.mathValidation
+                ? (cleanDbJson(outcome.mathValidation) as unknown as Prisma.InputJsonValue)
+                : Prisma.JsonNull,
               fields: {
                 create: outcome.fields.map((field: FieldDraft) => {
                   const isFlagged =
@@ -1201,9 +1487,13 @@ class PipelineWorker {
               classificationMeta: ctx.classificationMeta
                 ? (cleanDbJson(ctx.classificationMeta) as Prisma.InputJsonValue)
                 : Prisma.JsonNull,
-              status: outcome.documentStatus,
-              verification: outcome.verification,
+              status: needsReview ? 'requires_review' : outcome.documentStatus,
+              verification: needsReview && outcome.verification === 'passed' ? 'flagged' : outcome.verification,
               workflowState,
+              humanReviewRequired: needsReview,
+              sensitivityLevel: outcome.sensitivityLevel,
+              verificationDecision,
+              verificationReason: cleanDbText(verificationReason),
               approvedBy: null,
               approvedAt: null,
               finalVerifiedAt: needsReview ? null : now,
@@ -1211,12 +1501,64 @@ class PipelineWorker {
               vendor: safeVendor,
               documentNumber: safeDocNumber,
               amount,
-              textContent: safeText || null,
+              textContent: effectiveSafeText || null,
               pageCount: ctx.pageCount,
               errorMessage: null,
               processingFinishedAt: now,
             },
           });
+
+          // Enforce at most ONE active ReviewCase per document in PostgreSQL.
+          // Re-extraction or retry updates the existing active case instead of creating a duplicate.
+          if (needsReview) {
+            try {
+              await tx.reviewCase.upsert({
+                where: { activeDocumentId: document.id },
+                create: {
+                  documentId: document.id,
+                  activeDocumentId: document.id,
+                  userId: user.id,
+                  status: 'open',
+                  sensitivityLevel: outcome.sensitivityLevel,
+                  reason: cleanDbString(verificationReason),
+                },
+                update: {
+                  status: 'open',
+                  sensitivityLevel: outcome.sensitivityLevel,
+                  reason: cleanDbString(verificationReason),
+                  reviewerId: null,
+                  reviewedAt: null,
+                  comments: null,
+                },
+              });
+            } catch (upsertErr) {
+              if (
+                upsertErr instanceof Prisma.PrismaClientKnownRequestError &&
+                upsertErr.code === 'P2002'
+              ) {
+                await tx.reviewCase.updateMany({
+                  where: { activeDocumentId: document.id },
+                  data: {
+                    status: 'open',
+                    sensitivityLevel: outcome.sensitivityLevel,
+                    reason: cleanDbString(verificationReason),
+                  },
+                });
+              } else {
+                throw upsertErr;
+              }
+            }
+          } else {
+            await tx.reviewCase.updateMany({
+              where: { activeDocumentId: document.id },
+              data: {
+                status: 'accepted',
+                activeDocumentId: null,
+                reason: cleanDbString(verificationReason),
+                reviewedAt: now,
+              },
+            });
+          }
 
           await recordActivity(tx, {
             userId: user.id,
@@ -1237,9 +1579,11 @@ class PipelineWorker {
             detail:
               outcome.flaggedCount > 0
                 ? `Processing finished with ${outcome.flaggedCount} of ${outcome.fields.length} fields awaiting human review. Document is PENDING_REVIEW and not finally approved.`
-                : ctx.classificationNeedsReview
-                  ? `Processing finished. Document category "${ctx.documentType}" needs human confirmation before final verification seal.`
-                  : `All ${outcome.fields.length} fields passed validation. Final verification sealed (APPROVED).`,
+                : ctx.imageQuality?.needsReview
+                  ? `Processing finished. ${ctx.imageQuality.summary} Routed to Human Verification.`
+                  : ctx.classificationNeedsReview
+                    ? `Processing finished. Document category "${ctx.documentType}" needs human confirmation before final verification seal.`
+                    : `All ${outcome.fields.length} fields passed validation. Automatically progressed to Final Verification (APPROVED).`,
             metadata: meta({
               auditType: needsReview ? 'processing_audit' : 'final_approval_seal',
               workflowState,
@@ -1353,6 +1697,8 @@ class PipelineWorker {
               status: 'failed',
               verification: 'failed',
               workflowState: 'VERIFICATION_FAILED',
+              verificationDecision: 'failed',
+              verificationReason: cleanDbText(message),
               approvedBy: null,
               approvedAt: null,
               finalVerifiedAt: null,
@@ -1393,13 +1739,15 @@ export async function enqueueExtraction(options: {
   });
   if (!document) throw notFound('Document not found');
 
-  const active = await prisma.processingJob.findFirst({
-    where: { documentId: document.id, status: { in: ['queued', 'processing'] } },
-    orderBy: { createdAt: 'desc' },
-  });
-  if (active) return { job: active, alreadyRunning: true };
+  const txResult = await prisma.$transaction(async (tx) => {
+    // Serialize concurrent job creation for the same document.
+    await tx.$queryRaw`SELECT "id" FROM "Document" WHERE "id" = ${document.id} FOR UPDATE`;
+    const active = await tx.processingJob.findFirst({
+      where: { documentId: document.id, status: { in: ['queued', 'processing'] } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (active) return { job: active, alreadyRunning: true };
 
-  const job = await prisma.$transaction(async (tx) => {
     const created = await tx.processingJob.create({
       data: {
         documentId: document.id,
@@ -1436,11 +1784,13 @@ export async function enqueueExtraction(options: {
         ip: options.ip,
       },
     });
-    return created;
+    return { job: created, alreadyRunning: false };
   });
 
-  pipelineWorker.kick();
-  return { job, alreadyRunning: false };
+  if (!txResult.alreadyRunning) {
+    pipelineWorker.kick();
+  }
+  return txResult;
 }
 
 export async function retryJob(jobId: string, userId: string) {
